@@ -420,7 +420,7 @@ export default function CommercialPage() {
                     <svg viewBox="0 0 24 24" fill="currentColor"><path d="${WA_PATH}"/></svg>
                     WhatsApp
                   </a>` : ""}
-                  <a class="btn-view" href="/property-detail?id=${encodeURIComponent(p.id)}&type=commercial" onclick="event.stopPropagation()">View →</a>
+                  <a class="btn-view" href="/commercial-detail?id=${encodeURIComponent(p.id)}" onclick="event.stopPropagation()">View →</a>
                 </div>
               </div>
             </div>
@@ -608,7 +608,7 @@ export default function CommercialPage() {
     }
 
     function goToDetail(id) {
-      window.location.href = "/property-detail?id=" + encodeURIComponent(id) + "&type=commercial";
+      window.location.href = "/commercial-detail?id=" + encodeURIComponent(id);
     }
 
     /* ── STAT COUNTERS ── */
