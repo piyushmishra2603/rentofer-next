@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { collection, getDocs, limit, query } from "firebase/firestore";
+import { collection, getDocs, limit, query, where } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import "./page.css";
 
@@ -296,7 +296,8 @@ export default function CommercialPage() {
     }
 
     function mapDoc(d) {
-      const isNew = !!(d.isNew || d.newListing) || isRecent(d.createdAt);
+      // The post form saves isNew:true on every listing forever, so "new" is judged by real age instead.
+      const isNew = isRecent(d.createdAt);
       const badges = [];
       if (d.verified) badges.push({ c: "pb-v", l: "✓ VERIFIED" });
       if (d.premium) badges.push({ c: "pb-p", l: "★ PREMIUM" });
@@ -305,14 +306,25 @@ export default function CommercialPage() {
       const furn = d.furnishing === "Shell" ? "Bare Shell" : d.furnishing || (d.furnished ? "Furnished" : "Bare Shell");
       const sqft = Number(String(d.sqft || "").replace(/,/g, "")) || 0;
       const phone = d.owner?.phone || d.phone || "";
+      const price = Number(d.price) || 0;
+      const per = d.per || "month";
+      // Owners can enter a per-sq.ft rate; filters and sorting need the real monthly total.
+      const perSqft = /sq/i.test(per);
+      const monthly = perSqft ? price * sqft : price;
+      const af = d.availableFrom ? new Date(d.availableFrom) : null;
+      const availFrom = af && !isNaN(af) && af.getTime() > Date.now() ? af.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "";
       return {
         id: d.id,
         subtype: d.type || "Office",
         title: d.name || "Untitled Space",
         city: d.city || "",
         area: d.area || "",
-        price: Number(d.price) || 0,
-        per: d.per || "month",
+        price,
+        per,
+        perSqft,
+        monthly,
+        deposit: Number(d.deposit) || 0,
+        availFrom,
         rating: d.rating || null,
         reviews: d.reviews || 0,
         furnish: furn,
@@ -381,7 +393,7 @@ export default function CommercialPage() {
             <div class="pcard-body">
               <div class="pcard-type-row">
                 <span class="pcard-type">${esc(TYPE_LABEL[p.subtype] || p.subtype)}</span>
-                <span class="pcard-avail ${p.available ? "" : "leased"}">${p.available ? "Available" : "Leased"}</span>
+                <span class="pcard-avail ${p.available ? "" : "leased"}">${p.available ? (p.availFrom ? "From " + esc(p.availFrom) : "Available") : "Leased"}</span>
               </div>
               <div class="pcard-title">${esc(p.title)}</div>
               <div class="pcard-loc">
@@ -392,6 +404,7 @@ export default function CommercialPage() {
                 ${p.size ? `<div class="pspec"><span class="pspec-ic">📐</span>${p.size.toLocaleString("en-IN")} sqft</div>` : ""}
                 ${p.floor ? `<div class="pspec"><span class="pspec-ic">🏢</span>${esc(p.floor)}</div>` : ""}
                 ${p.furnish ? `<div class="pspec"><span class="pspec-ic">🪑</span>${esc(p.furnish)}</div>` : ""}
+                ${p.deposit ? `<div class="pspec"><span class="pspec-ic">💰</span>Deposit ₹${p.deposit.toLocaleString("en-IN")}</div>` : ""}
               </div>
               <div class="pcard-amens">${p.amenities.slice(0, 5).map((a) => `<span class="pa">${esc(a)}</span>`).join("")}</div>
 
@@ -399,6 +412,7 @@ export default function CommercialPage() {
                 <div class="pcard-price">
                   <span class="cur">₹</span>${p.price.toLocaleString("en-IN")}
                   <span class="per">/ ${esc(p.per)}</span>
+                  ${p.perSqft && p.monthly ? `<div style="font-size:11px;font-weight:600;color:var(--sage);margin-top:2px">≈ ₹${p.monthly.toLocaleString("en-IN")} / month</div>` : ""}
                 </div>
                 <div class="pcard-actions">
                   <button class="btn-call ${isCompare ? "active-compare" : ""}" title="Compare" onclick="event.stopPropagation();toggleCompare(this,'${id}')" style="${isCompare ? "background:var(--terra-d);border-color:var(--terra-b);color:var(--terra)" : ""}">⊞</button>
@@ -431,9 +445,9 @@ export default function CommercialPage() {
       if (type) data = data.filter((p) => p.subtype === type);
       if (city) data = data.filter((p) => p.city === city);
       if (q)
-        data = data.filter((p) => [p.title, p.area, p.city, p.subtype].some((s) => (s || "").toLowerCase().includes(q)));
+        data = data.filter((p) => [p.title, p.area, p.city, p.subtype, TYPE_LABEL[p.subtype]].some((s) => (s || "").toLowerCase().includes(q)));
 
-      if (budgetMax < BUDGET_MAX) data = data.filter((p) => p.price <= budgetMax);
+      if (budgetMax < BUDGET_MAX) data = data.filter((p) => p.monthly <= budgetMax);
 
       const types = activeFilters("type");
       if (types.length) data = data.filter((p) => types.includes(p.subtype));
@@ -460,8 +474,8 @@ export default function CommercialPage() {
       if (quality.includes("available")) data = data.filter((p) => p.available);
       if (quality.includes("new")) data = data.filter((p) => p.isNew);
 
-      if (sort === "price_asc") data.sort((a, b) => a.price - b.price);
-      else if (sort === "price_desc") data.sort((a, b) => b.price - a.price);
+      if (sort === "price_asc") data.sort((a, b) => a.monthly - b.monthly);
+      else if (sort === "price_desc") data.sort((a, b) => b.monthly - a.monthly);
       else if (sort === "area") data.sort((a, b) => (b.size || 0) - (a.size || 0));
       else if (sort === "newest") data.sort((a, b) => b.createdAt - a.createdAt);
       else if (sort === "rating") data.sort((a, b) => (b.rating || 0) - (a.rating || 0));
@@ -680,9 +694,18 @@ export default function CommercialPage() {
     /* ── load live listings ── */
     (async () => {
       try {
-        const snap = await getDocs(query(collection(db, "commercialProperties"), limit(100)));
+        // Only listings an admin has approved are public. New posts start as approved:false / status:"pending".
+        let docs;
+        try {
+          const snap = await getDocs(query(collection(db, "commercialProperties"), where("approved", "==", true), limit(100)));
+          docs = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        } catch (err) {
+          console.warn("Approved-only query failed, filtering in the browser instead:", err);
+          const snap = await getDocs(query(collection(db, "commercialProperties"), limit(200)));
+          docs = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((d) => d.approved === true);
+        }
         if (cancelled) return;
-        allProps = snap.docs.map((d) => mapDoc({ id: d.id, ...d.data() }));
+        allProps = docs.map(mapDoc);
         allProps.sort((a, b) => b.createdAt - a.createdAt);
         updateCounts();
         applyAllFilters();
