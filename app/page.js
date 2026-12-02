@@ -40,8 +40,8 @@ const SERVICES = [
 ];
 
 const CATEGORIES = [
-  { href: "/pgs-hostels", icon: "🏠", name: "PG", cg: "rgba(37,99,235,.06)" },
-  { href: "/pgs-hostels", icon: "🏢", name: "Hostel", cg: "rgba(16,185,129,.05)" },
+  { href: "/properties", icon: "🏠", name: "PG", cg: "rgba(37,99,235,.06)" },
+  { href: "/properties", icon: "🏢", name: "Hostel", cg: "rgba(16,185,129,.05)" },
   { href: "/properties", icon: "🏡", name: "Flat / Apartment", cg: "rgba(37,99,235,.04)" },
   { href: "/properties", icon: "🤝", name: "Co-living", cg: "rgba(16,185,129,.04)" },
   { href: "/properties", icon: "🏗️", name: "Builder Floors", cg: "rgba(37,99,235,.03)" },
@@ -49,7 +49,7 @@ const CATEGORIES = [
 ];
 
 const CITIES = [
-  { href: "/pgs-hostels", flag: "🌆", name: "Hyderabad" },
+  { href: "/properties", flag: "🌆", name: "Hyderabad" },
   { href: "/properties", flag: "🌇", name: "Bangalore" },
   { href: "/properties", flag: "🏙️", name: "Mumbai" },
   { href: "/properties", flag: "🏛️", name: "Delhi / NCR" },
@@ -758,7 +758,7 @@ export default function HomePage() {
             </div>
             <div>
               <div className="ffc-t">For Tenants</div>
-              <Link className="fl" href="/pgs-hostels">→ Browse PG &amp; Hostels</Link>
+              <Link className="fl" href="/properties">→ Browse PG &amp; Hostels</Link>
               <Link className="fl" href="/properties">→ Flat Search</Link>
               <Link className="fl" href="/properties">→ Co-living Spaces</Link>
               <Link className="fl" href="/tenant-guide">→ Tenant Guide</Link>
