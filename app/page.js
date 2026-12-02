@@ -327,7 +327,7 @@ export default function HomePage() {
               <svg viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
             <div className="nav-dd-panel">
-              <Link className="dd-item" href="/pgs-hostels"><span className="dd-item-ic">🏠</span>PG &amp; Hostels</Link>
+              <Link className="dd-item" href="/properties"><span className="dd-item-ic">🏠</span>PG &amp; Hostels</Link>
               <Link className="dd-item" href="/properties"><span className="dd-item-ic">🏡</span>Flats &amp; Apartments</Link>
               <Link className="dd-item" href="/properties"><span className="dd-item-ic">🤝</span>Co-living Spaces</Link>
               <Link className="dd-item" href="/properties"><span className="dd-item-ic">🏗️</span>Builder Floors</Link>
