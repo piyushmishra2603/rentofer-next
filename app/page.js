@@ -276,7 +276,7 @@ export default function HomePage() {
 
       {/* MOBILE MENU */}
       <div className={`mob-menu ${mobOpen ? "open" : ""}`}>
-        <Link className="mob-link" href="/pgs-hostels" onClick={() => setMobOpen(false)}>🏠 PG &amp; Hostels</Link>
+        <Link className="mob-link" href="/properties" onClick={() => setMobOpen(false)}>🏠 PG &amp; Hostels</Link>
         <Link className="mob-link" href="/properties" onClick={() => setMobOpen(false)}>🏢 Flats &amp; Apartments</Link>
         <Link className="mob-link" href="/properties" onClick={() => setMobOpen(false)}>🤝 Co-living Spaces</Link>
         <Link className="mob-link" href="/commercial" onClick={() => setMobOpen(false)}>🏪 Commercial</Link>
