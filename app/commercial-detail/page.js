@@ -1,4 +1,4 @@
-   "use client";
+"use client";
 
 import { Suspense, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
@@ -85,6 +85,7 @@ const BODY_HTML = `
       <div class="type-avail-row">
         <span class="type-chip" id="propTypeChip">—</span>
         <span class="status-badge" id="statusBadge">—</span>
+        <span id="roleBadge" style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border:1.5px solid currentColor"></span>
       </div>
       <h1 class="prop-title" id="propTitle">—</h1>
       <div class="prop-loc">
@@ -165,8 +166,8 @@ const BODY_HTML = `
       <div class="pc-body">
         <div id="contactButtonsWrap"></div>
         <div class="pc-perks">
-          <div class="perk-row"><span class="perk-ic">✅</span>Zero brokerage · Direct from owner</div>
-          <div class="perk-row"><span class="perk-ic">💬</span>Talk to the owner directly</div>
+          <div class="perk-row" id="perkDirect"><span class="perk-ic">✅</span>Zero brokerage · Direct from owner</div>
+          <div class="perk-row" id="perkTalk"><span class="perk-ic">💬</span>Talk to the owner directly</div>
           <div class="perk-row"><span class="perk-ic">🆓</span>Free to contact — no fees</div>
         </div>
       </div>
@@ -177,7 +178,7 @@ const BODY_HTML = `
         <div class="oc-avatar">🧑‍💼</div>
         <div>
           <div class="oc-name" id="ownerNameEl">Owner</div>
-          <div class="oc-type">Property Owner</div>
+          <div class="oc-type" id="ocType">Property Owner</div>
         </div>
       </div>
       <div class="oc-detail" id="ownerDetail"></div>
@@ -454,7 +455,17 @@ function CommercialDetailInner() {
       }
 
       /* contact — WhatsApp and phone only */
-      const ownerName = d.owner?.name || "Property Owner";
+      const isAgent = String(d.postedAs || d.owner?.role || "").toLowerCase() === "agent";
+      const roleLbl = isAgent ? "Agent" : "Owner";
+      const rb = $("roleBadge");
+      rb.textContent = isAgent ? "🤝 Listed by Agent" : "🔑 Listed by Owner";
+      rb.style.color = isAgent ? "#2563eb" : "#15803d";
+      $("ocType").textContent = isAgent ? "Property Agent" : "Property Owner";
+      if (isAgent) {
+        $("perkDirect").innerHTML = '<span class="perk-ic">🤝</span>Listed by an agent on behalf of the owner';
+        $("perkTalk").innerHTML = '<span class="perk-ic">💬</span>Talk to the agent directly';
+      }
+      const ownerName = d.owner?.name || (isAgent ? "Property Agent" : "Property Owner");
       $("ownerNameEl").textContent = ownerName;
       const msg = encodeURIComponent(
         `Hi ${ownerName}! I'm interested in your commercial space "${title}" listed on SmartRent.\n📍 ${locParts.join(", ")}\n💰 ₹${inr(price)} ${perSqft ? "per sq.ft/month" : "/month"}\n\nCould you please share availability and more details?\n${window.location.href}`
@@ -471,14 +482,14 @@ function CommercialDetailInner() {
 
       const wrap = $("contactButtonsWrap");
       wrap.innerHTML = "";
-      if (waHref) wrap.insertAdjacentHTML("beforeend", `<a class="btn-wa-contact" href="${waHref}" target="_blank" rel="noopener">${waSvg} Contact Owner on WhatsApp</a>`);
-      if (callHref) wrap.insertAdjacentHTML("beforeend", `<a class="btn-call-owner" href="${callHref}">📞 Call Owner</a>`);
-      if (!waHref && !callHref) wrap.innerHTML = `<div class="pc-note">Owner contact details are not available for this listing.</div>`;
+      if (waHref) wrap.insertAdjacentHTML("beforeend", `<a class="btn-wa-contact" href="${waHref}" target="_blank" rel="noopener">${waSvg} Contact ${roleLbl} on WhatsApp</a>`);
+      if (callHref) wrap.insertAdjacentHTML("beforeend", `<a class="btn-call-owner" href="${callHref}">📞 Call ${roleLbl}</a>`);
+      if (!waHref && !callHref) wrap.innerHTML = `<div class="pc-note">${roleLbl} contact details are not available for this listing.</div>`;
 
       const oc = $("ownerContactBtns");
       oc.innerHTML = "";
-      if (waHref) oc.insertAdjacentHTML("beforeend", `<a class="oc-wa-btn" href="${waHref}" target="_blank" rel="noopener">${waSvg} WhatsApp Owner</a>`);
-      if (callHref) oc.insertAdjacentHTML("beforeend", `<a class="oc-call-btn" href="${callHref}">📞 Call Owner</a>`);
+      if (waHref) oc.insertAdjacentHTML("beforeend", `<a class="oc-wa-btn" href="${waHref}" target="_blank" rel="noopener">${waSvg} WhatsApp ${roleLbl}</a>`);
+      if (callHref) oc.insertAdjacentHTML("beforeend", `<a class="oc-call-btn" href="${callHref}">📞 Call ${roleLbl}</a>`);
 
       $("sbContactBtn").innerHTML = waHref ? `<a class="sb-wa" href="${waHref}" target="_blank" rel="noopener">${waSvg} WhatsApp</a>` : "";
       $("sbCallBtn").innerHTML = callHref ? `<a class="sb-call" href="${callHref}">📞 Call</a>` : "";
@@ -613,4 +624,4 @@ export default function CommercialDetailPage() {
       <CommercialDetailInner />
     </Suspense>
   );
-}                                    
+}
