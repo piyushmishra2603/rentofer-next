@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+import { ensureAgentProfile } from "@/lib/agents";
 import "./page.css";
 
 const CLOUD_NAME = "dq3hko9hn";
@@ -23,7 +24,7 @@ const BODY_HTML = `
 <nav class="topbar" id="topbar">
   <a href="/" class="brand">
     <div class="brand-gem">💎</div>
-    <span class="brand-name">SmartRent<span class="brand-tag">AI</span></span>
+    <span class="brand-name">Rentofer</span>
   </a>
   <div class="nav-links">
     <div class="fb-pill connecting" id="fbPill"><div class="fb-dot"></div><span id="fbPillText">CONNECTING</span></div>
@@ -45,7 +46,7 @@ const BODY_HTML = `
     <div class="auth-gate">
       <span class="ag-icon">🔐</span>
       <div class="ag-title">Sign In to List Your Property</div>
-      <div class="ag-sub">You need a SmartRent AI account to post commercial listings. It's free and takes under 60 seconds.</div>
+      <div class="ag-sub">You need a Rentofer account to post commercial listings. It's free and takes under 60 seconds.</div>
       <div class="ag-btns">
         <a class="btn btn-primary btn-lg" href="/login">Sign In</a>
         <a class="btn btn-teal btn-lg" href="/register">Create Free Account →</a>
@@ -267,11 +268,20 @@ const BODY_HTML = `
           </div>
         </div>
 
-        <div class="sec-divider"><span>Owner &amp; Contact Details</span></div>
+        <div class="sec-divider"><span>Owner / Agent &amp; Contact Details</span></div>
+
+        <div class="field">
+          <label>I am posting this as <span class="req">*</span> <span class="hint-tag">shown on the listing</span></label>
+          <div class="chips-wrap" id="roleWrap">
+            <div class="chip selected" data-role="Owner" style="padding:12px 22px;font-weight:700" onclick="selectRole(this)">🔑 Owner</div>
+            <div class="chip" data-role="Agent" style="padding:12px 22px;font-weight:700" onclick="selectRole(this)">🤝 Agent / Broker</div>
+          </div>
+          <div class="input-hint" id="roleHint">You own this property and are listing it directly.</div>
+        </div>
 
         <div class="grid-2">
           <div class="field" id="f-ownerName">
-            <label>Owner / Contact Name <span class="req">*</span></label>
+            <label>Your Name <span class="req">*</span></label>
             <div class="input-wrap">
               <span class="input-icon">👤</span>
               <input id="ownerName" placeholder="Your full name">
@@ -383,7 +393,7 @@ const BODY_HTML = `
     <div class="success-screen" id="successScreen">
       <span class="success-icon">🎉</span>
       <div class="success-title">Commercial Listing Submitted!</div>
-      <div class="success-sub">Your property has been submitted to SmartRent AI.<br>Our team will review it and you'll get notified once it's live.</div>
+      <div class="success-sub">Your property has been submitted to Rentofer.<br>Our team will review it and you'll get notified once it's live.</div>
       <div class="success-approval-note">
         ⏳ <strong>Pending Review</strong> — Your listing will be reviewed within 24 hours. Once approved, it becomes visible on our Commercial marketplace to verified businesses across India.
       </div>
@@ -414,6 +424,7 @@ export default function PostCommercialPage() {
     let uploadedFiles = [];
     let coverIdx = 0;
     let currentStep = 1;
+    let selectedRole = "Owner";
 
     /* ── AUTH ── */
     const setFbPill = (state) => {
@@ -607,6 +618,13 @@ export default function PostCommercialPage() {
       rootRef.current.querySelectorAll(".furnish-card").forEach((c) => c.classList.remove("selected"));
       el.classList.add("selected");
       selectedFurnish = el.dataset.f;
+    }
+    function selectRole(el) {
+      rootRef.current.querySelectorAll("#roleWrap .chip").forEach((c) => c.classList.remove("selected"));
+      el.classList.add("selected");
+      selectedRole = el.dataset.role;
+      const hint = $("roleHint");
+      if (hint) hint.textContent = selectedRole === "Agent" ? "You are listing this on behalf of the owner. Tenants will see it as an agent listing." : "You own this property and are listing it directly.";
     }
     function toggleChip(el) {
       el.classList.toggle("selected");
@@ -844,6 +862,7 @@ export default function PostCommercialPage() {
         ["AMENITIES", amenities.length ? amenities.slice(0, 7).join(", ") + (amenities.length > 7 ? ` +${amenities.length - 7} more` : "") : "None selected"],
         ["IDEAL FOR", ideal.length ? ideal.join(", ") : "Any Business"],
         ["MAINTENANCE", gv("maintenance") || "—"],
+        ["POSTED AS", selectedRole],
         ["OWNER", gv("ownerName")],
         ["PHONE", gv("ownerPhone")],
         ["PHOTOS", `${uploadedFiles.length} selected (uploaded on submit)`],
@@ -910,7 +929,9 @@ export default function PostCommercialPage() {
             phone: gv("ownerPhone"),
             whatsapp: gv("ownerWA") || gv("ownerPhone"),
             email: gv("ownerEmail") || user.email || "",
+            role: selectedRole,
           },
+          postedAs: selectedRole,
 
           name: gv("name"),
           type: selectedType,
@@ -958,6 +979,14 @@ export default function PostCommercialPage() {
           updatedAt: serverTimestamp(),
         });
 
+        // Agents get a public portfolio page (created once, then reused)
+        if (selectedRole === "Agent") {
+          try {
+            await ensureAgentProfile(db, { uid: user.uid, name: gv("ownerName"), email: user.email, phone: gv("ownerPhone"), whatsapp: gv("ownerWA") || gv("ownerPhone") });
+          } catch (e) {
+            console.warn("Portfolio setup skipped:", e);
+          }
+        }
         showSuccess(docRef.id, imageUrls);
       } catch (err) {
         console.error("Submission error:", err);
@@ -1019,6 +1048,7 @@ export default function PostCommercialPage() {
     window.selectType = selectType;
     window.selectFurnish = selectFurnish;
     window.toggleChip = toggleChip;
+    window.selectRole = selectRole;
     window.updateCharCount = updateCharCount;
     window.updateS1Progress = updateS1Progress;
     window.goStep = goStep;
@@ -1035,6 +1065,7 @@ export default function PostCommercialPage() {
       delete window.selectType;
       delete window.selectFurnish;
       delete window.toggleChip;
+      delete window.selectRole;
       delete window.updateCharCount;
       delete window.updateS1Progress;
       delete window.goStep;
