@@ -300,7 +300,7 @@ export default function HomePage() {
         <div className="con-ov">
           <div className="con-box">
             <span className="con-ic">🏡</span>
-            <div className="con-t">Welcome to SmartRent</div>
+            <div className="con-t">Welcome to Rentofer</div>
             <div className="con-p">Before exploring verified properties across India, please accept our Privacy Policy and Terms of Service. We use cookies to personalise your rental search experience.</div>
             <button className="con-btn" onClick={acceptConsent}>✓ Accept &amp; Explore Properties</button>
             <div className="con-note">By continuing you agree to our <Link href="/privacy">Privacy Policy</Link> &amp; <Link href="/terms">Terms of Service</Link></div>
