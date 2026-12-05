@@ -37,44 +37,6 @@ const BODY_HTML = `
   </div>
 </div>
 
-<div class="modal-bg" id="modalBg">
-  <div class="modal-box">
-    <div class="modal-head">
-      <div class="modal-title" id="modalTitle">Send Enquiry</div>
-      <div class="modal-close" id="modalCloseBtn">✕</div>
-    </div>
-    <div class="modal-body">
-      <div id="moForm">
-        <div class="m-2col">
-          <div><label class="modal-lbl">Your Name *</label><input class="m-inp" id="eqName" placeholder="Full name"></div>
-          <div><label class="modal-lbl">Mobile Number *</label><input class="m-inp" id="eqPhone" type="tel" placeholder="+91 XXXXX XXXXX"></div>
-        </div>
-        <label class="modal-lbl">Email Address</label>
-        <input class="m-inp" id="eqEmail" type="email" placeholder="you@email.com">
-        <label class="modal-lbl">Preferred Move-in Date</label>
-        <input class="m-inp" id="eqDate" type="date">
-        <label class="modal-lbl">Purpose of Enquiry</label>
-        <select class="m-sel" id="eqPurpose">
-          <option>I want to rent this property</option>
-          <option>Schedule a site visit</option>
-          <option>Request more details</option>
-          <option>Check availability</option>
-          <option>Negotiate rent</option>
-        </select>
-        <label class="modal-lbl">Message to Owner (Optional)</label>
-        <textarea class="m-ta" id="eqMsg" placeholder="Hi, I'm interested in this property…"></textarea>
-        <button class="m-submit" id="submitEnqBtn">⚡ Send Enquiry Now</button>
-      </div>
-      <div class="m-success" id="moSuccess">
-        <span class="ms-ic">🏠</span>
-        <div class="ms-t">Enquiry Sent!</div>
-        <div class="ms-d">The owner will contact you within <strong>2 hours</strong>. Check your phone and email.</div>
-        <div class="ms-ref" id="refId">REF: —</div>
-      </div>
-    </div>
-  </div>
-</div>
-
 <div class="mob-drawer" id="mobDrawer">
   <a class="mob-l" href="/">🏠 Home</a>
   <a class="mob-l" href="/properties">🏘️ All Properties</a>
@@ -87,7 +49,7 @@ const BODY_HTML = `
 <nav class="nav" id="navbar">
   <a href="/" class="brand">
     <div class="bgem">💎</div>
-    <span class="bname">SmartRent<span class="bai">AI</span></span>
+    <span class="bname">Rentofer</span>
   </a>
   <div class="breadcrumb">
     <a class="bc-a" href="/">Home</a>
@@ -121,8 +83,6 @@ const BODY_HTML = `
       </div>
       <div class="prop-meta-row">
         <span class="meta-item">👁 <span id="propViews">0</span> views</span>
-        <div class="meta-divider"></div>
-        <span class="meta-item">📬 <span id="propEnq">0</span> enquiries</span>
         <div class="meta-divider"></div>
         <span class="meta-item" id="propDateMeta">—</span>
       </div>
@@ -183,8 +143,6 @@ const BODY_HTML = `
         <div class="pc-deposit" id="sideDepositRow" style="display:none">Security Deposit: <strong id="sideDeposit">₹—</strong></div>
       </div>
       <div class="pc-body">
-        <button class="btn-enquire" id="enquireBtn">⚡ Send Enquiry</button>
-        <button class="btn-visit" id="visitBtn">📅 Schedule Site Visit</button>
         <div id="contactButtonsWrap"></div>
         <div class="pc-perks">
           <div class="perk-row"><span class="perk-ic">✅</span>Zero brokerage · Direct owner</div>
@@ -208,7 +166,7 @@ const BODY_HTML = `
 
     <div class="safety-card rv d2">
       <div class="safety-t">🛡️ Your Safety First</div>
-      Never transfer money before visiting the property in person. SmartRent AI supports direct, secure communication — we never ask for payment outside the platform.
+      Never transfer money before visiting the property in person. Rentofer supports direct, secure communication — we never ask for payment outside the platform.
     </div>
   </aside>
 </div>
@@ -217,7 +175,6 @@ const BODY_HTML = `
   <div><div class="sb-price">₹<span id="sbPrice">—</span><span>/month</span></div></div>
   <div class="sb-btns">
     <div id="sbContactBtn"></div>
-    <button id="sbEnquireBtn" style="padding:11px 16px;border-radius:var(--r1);background:linear-gradient(135deg,var(--terra),var(--terra-dk));border:none;color:#fff;font-size:13px;font-weight:800;cursor:pointer">Enquire</button>
   </div>
 </div>
 `;
@@ -275,34 +232,6 @@ function PropertyDetailsInner() {
       const btn = $("galSave");
       if (btn) { btn.textContent = savedState ? "❤️" : "🤍"; btn.classList.toggle("saved", savedState); }
       showToast(savedState ? "❤️ Saved to wishlist!" : "💔 Removed from wishlist");
-    }
-
-    /* ── enquiry modal ── */
-    function openMo(type) {
-      const titles = { enquiry: "⚡ Send Enquiry", visit: "📅 Schedule Site Visit", message: "✉️ Message Owner" };
-      $("modalTitle").textContent = titles[type] || "⚡ Send Enquiry";
-      $("moForm").style.display = "block";
-      $("moSuccess").classList.remove("show");
-      $("eqDate").min = new Date().toISOString().split("T")[0];
-      if (type === "visit") $("eqPurpose").value = "Schedule a site visit";
-      $("modalBg").classList.add("show");
-      document.body.style.overflow = "hidden";
-    }
-    function closeMo() {
-      $("modalBg").classList.remove("show");
-      document.body.style.overflow = "";
-    }
-    function closeMoBg(e) { if (e.target === $("modalBg")) closeMo(); }
-    function submitEnq() {
-      const name = $("eqName").value.trim();
-      const phone = $("eqPhone").value.trim();
-      if (!name) { showToast("⚠️ Please enter your full name"); return; }
-      if (!phone || phone.replace(/\D/g, "").length < 10) { showToast("⚠️ Please enter a valid 10-digit phone number"); return; }
-      const refId = "SR-" + Math.floor(100000 + Math.random() * 900000);
-      $("refId").textContent = "REF: " + refId;
-      $("moForm").style.display = "none";
-      $("moSuccess").classList.add("show");
-      showToast("✅ Enquiry sent! Owner will contact you within 2 hours.");
     }
 
     function toggleMob() {
@@ -440,7 +369,7 @@ function PropertyDetailsInner() {
       $("pageWrap").style.display = "grid";
 
       const title = p.title || "Untitled Property";
-      document.title = title + " — SmartRent AI";
+      document.title = title + " — Rentofer";
 
       $("bcCur").textContent = title.length > 44 ? title.slice(0, 44) + "…" : title;
       const listLink = $("bcListLink");
@@ -471,7 +400,6 @@ function PropertyDetailsInner() {
       $("propLocTxt").textContent = locParts.join(", ") || "—";
 
       $("propViews").textContent = (p.views || 1).toLocaleString("en-IN");
-      $("propEnq").textContent = (p.enquiries || 0).toLocaleString("en-IN");
       if (p.createdAt) {
         const d = p.createdAt.toDate ? p.createdAt.toDate() : new Date(p.createdAt);
         $("propDateMeta").textContent = "📅 Listed " + d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
@@ -566,7 +494,7 @@ function PropertyDetailsInner() {
 
       const propUrl = window.location.href;
       const waMsg = encodeURIComponent(
-        `Hi ${ownerName}! I'm interested in your property "${title}" listed on SmartRent AI.\n` +
+        `Hi ${ownerName}! I'm interested in your property "${title}" listed on Rentofer.\n` +
         `📍 ${locParts.join(", ")}\n` +
         `💰 ₹${(p.price || 0).toLocaleString("en-IN")}/month\n\n` +
         `Could you please share availability and more details?\n${propUrl}`
@@ -576,10 +504,24 @@ function PropertyDetailsInner() {
       const callHref = ownerPhone ? `tel:${ownerPhone.replace(/\s/g, "")}` : "#";
       const waSvg = `<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>`;
 
+      /* partially hidden: only the first characters are real; the blurred rest is filler, so the full number/email never sits in the page text */
+      const BLUR = "filter:blur(5px);-webkit-filter:blur(5px);user-select:none;-webkit-user-select:none;pointer-events:none";
+      const filler = (n) => Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join("");
+      const maskPhone = (raw) => {
+        const d = String(raw).replace(/\D/g, "");
+        const shown = d.length > 10 ? d.slice(0, 4) : d.slice(0, 2);
+        const hide = Math.max(d.length - shown.length, 6);
+        return `+${d.length > 10 ? "" : "91 "}${shown}<span style="${BLUR}" aria-hidden="true">${filler(hide)}</span>`;
+      };
+      const maskEmail = (raw) => {
+        const [local, domain = ""] = String(raw).split("@");
+        return `${local.slice(0, 2)}<span style="${BLUR}" aria-hidden="true">${filler(Math.max(local.length - 2, 4)).replace(/\d/g, "x")}@${"x".repeat(Math.max(domain.length, 8))}</span>`;
+      };
       const detailHtml = [];
-      if (ownerPhone) detailHtml.push(`<div class="oc-row"><span>📞</span>${ownerPhone}</div>`);
-      if (ownerWA && ownerWA !== ownerPhone) detailHtml.push(`<div class="oc-row"><span>💬</span>${ownerWA} (WhatsApp)</div>`);
-      if (ownerEmail) detailHtml.push(`<div class="oc-row"><span>📧</span>${ownerEmail}</div>`);
+      if (ownerPhone) detailHtml.push(`<div class="oc-row"><span>📞</span>${maskPhone(ownerPhone)}</div>`);
+      if (ownerWA && buildWaNum(ownerWA) !== buildWaNum(ownerPhone)) detailHtml.push(`<div class="oc-row"><span>💬</span>${maskPhone(ownerWA)} (WhatsApp)</div>`);
+      if (ownerEmail) detailHtml.push(`<div class="oc-row"><span>📧</span>${maskEmail(ownerEmail)}</div>`);
+      if (detailHtml.length) detailHtml.push(`<div class="oc-row" style="font-size:12px;opacity:.75"><span>🔒</span>Use the WhatsApp or Call button below to contact the owner</div>`);
       $("ownerDetail").innerHTML = detailHtml.join("");
 
       const cbWrap = $("contactButtonsWrap");
@@ -621,25 +563,18 @@ function PropertyDetailsInner() {
 
     /* ── wire up static controls ── */
     const onKeydown = (e) => {
-      if (e.key === "Escape") { closeLb(); closeMo(); }
+      if (e.key === "Escape") { closeLb(); }
       if (e.key === "ArrowRight" && $("lightbox").classList.contains("show")) lbNext();
       if (e.key === "ArrowLeft" && $("lightbox").classList.contains("show")) lbPrev();
     };
     document.addEventListener("keydown", onKeydown);
 
     const lightboxEl = $("lightbox");
-    const modalBgEl = $("modalBg");
     lightboxEl.addEventListener("click", closeLbOnBg);
-    modalBgEl.addEventListener("click", closeMoBg);
 
     $("lbCloseBtn").addEventListener("click", closeLb);
     $("lbPrevBtn").addEventListener("click", lbPrev);
     $("lbNextBtn").addEventListener("click", lbNext);
-    $("modalCloseBtn").addEventListener("click", closeMo);
-    $("submitEnqBtn").addEventListener("click", submitEnq);
-    $("enquireBtn").addEventListener("click", () => openMo("enquiry"));
-    $("visitBtn").addEventListener("click", () => openMo("visit"));
-    $("sbEnquireBtn").addEventListener("click", () => openMo("enquiry"));
     $("mobBtn").addEventListener("click", toggleMob);
 
     window.addEventListener("scroll", onNavScroll);
@@ -686,7 +621,6 @@ function PropertyDetailsInner() {
       unsubAuth();
       document.removeEventListener("keydown", onKeydown);
       lightboxEl.removeEventListener("click", closeLbOnBg);
-      modalBgEl.removeEventListener("click", closeMoBg);
       window.removeEventListener("scroll", onNavScroll);
       window.removeEventListener("resize", checkShareBar);
       delete window.openLb;
