@@ -4,7 +4,6 @@ import { useEffect, useRef } from "react";
 import { onAuthStateChanged } from "firebase/auth";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
-import { ensureAgentProfile } from "@/lib/agents";
 import "./page.css";
 
 const CLOUD_NAME = "dq3hko9hn";
@@ -1003,14 +1002,6 @@ export default function PostPropertyPage() {
           updatedAt: serverTimestamp(),
         });
 
-        // Agents get a public portfolio page (created once, then reused)
-        if (selectedRole === "Agent") {
-          try {
-            await ensureAgentProfile(db, { uid: user.uid, name: gv("ownerName"), email: user.email, phone: gv("ownerPhone"), whatsapp: gv("ownerWA") || gv("ownerPhone") });
-          } catch (e) {
-            console.warn("Portfolio setup skipped:", e);
-          }
-        }
         showSuccess(docRef.id, imageUrls);
       } catch (err) {
         console.error("Submission error:", err);
