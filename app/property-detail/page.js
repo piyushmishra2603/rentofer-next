@@ -75,6 +75,7 @@ const BODY_HTML = `
       <div class="type-avail-row">
         <span class="type-chip" id="propTypeChip">—</span>
         <span class="status-badge" id="statusBadge">—</span>
+        <span id="roleBadge" style="display:inline-flex;align-items:center;gap:5px;padding:5px 12px;border-radius:999px;font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;border:1.5px solid currentColor"></span>
       </div>
       <h1 class="prop-title" id="propTitle">—</h1>
       <div class="prop-loc" id="propLoc">
@@ -145,7 +146,7 @@ const BODY_HTML = `
       <div class="pc-body">
         <div id="contactButtonsWrap"></div>
         <div class="pc-perks">
-          <div class="perk-row"><span class="perk-ic">✅</span>Zero brokerage · Direct owner</div>
+          <div class="perk-row" id="perkDirect"><span class="perk-ic">✅</span>Zero brokerage · Direct owner</div>
           <div class="perk-row"><span class="perk-ic">🛡️</span>KYC-verified &amp; safe listing</div>
           <div class="perk-row"><span class="perk-ic">📋</span>Free rental agreement support</div>
         </div>
@@ -157,7 +158,7 @@ const BODY_HTML = `
         <div class="oc-avatar">🧑‍💼<div class="oc-verified">✓</div></div>
         <div>
           <div class="oc-name" id="ownerNameEl">Owner</div>
-          <div class="oc-type">Property Owner</div>
+          <div class="oc-type" id="ocType">Property Owner</div>
         </div>
       </div>
       <div class="oc-detail" id="ownerDetail"></div>
@@ -356,6 +357,7 @@ function PropertyDetailsInner() {
         status: d.available !== false ? "active" : "leased",
         views: d.views || 0,
         enquiries: d.reviews || 0,
+        postedAs: d.postedAs || (d.owner && d.owner.role) || "Owner",
         createdAt: d.createdAt || null,
       };
     }
@@ -485,7 +487,14 @@ function PropertyDetailsInner() {
 
       /* ── owner contact: always shown, no subscription/paywall gate ── */
       const owner = p.owner || {};
-      const ownerName = owner.name || p.ownerName || "Property Owner";
+      const isAgent = String(p.postedAs || owner.role || "").toLowerCase() === "agent";
+      const roleLbl = isAgent ? "Agent" : "Owner";
+      const rb = $("roleBadge");
+      rb.textContent = isAgent ? "🤝 Listed by Agent" : "🔑 Listed by Owner";
+      rb.style.color = isAgent ? "#2563eb" : "#15803d";
+      $("ocType").textContent = isAgent ? "Property Agent" : "Property Owner";
+      $("perkDirect").innerHTML = isAgent ? '<span class="perk-ic">🤝</span>Listed by an agent on behalf of the owner' : '<span class="perk-ic">✅</span>Zero brokerage · Direct owner';
+      const ownerName = owner.name || p.ownerName || (isAgent ? "Property Agent" : "Property Owner");
       const ownerPhone = owner.phone || p.ownerPhone || "";
       const ownerWA = owner.whatsapp || ownerPhone || "";
       const ownerEmail = owner.email || "";
@@ -521,7 +530,7 @@ function PropertyDetailsInner() {
       if (ownerPhone) detailHtml.push(`<div class="oc-row"><span>📞</span>${maskPhone(ownerPhone)}</div>`);
       if (ownerWA && buildWaNum(ownerWA) !== buildWaNum(ownerPhone)) detailHtml.push(`<div class="oc-row"><span>💬</span>${maskPhone(ownerWA)} (WhatsApp)</div>`);
       if (ownerEmail) detailHtml.push(`<div class="oc-row"><span>📧</span>${maskEmail(ownerEmail)}</div>`);
-      if (detailHtml.length) detailHtml.push(`<div class="oc-row" style="font-size:12px;opacity:.75"><span>🔒</span>Use the WhatsApp or Call button below to contact the owner</div>`);
+      if (detailHtml.length) detailHtml.push(`<div class="oc-row" style="font-size:12px;opacity:.75"><span>🔒</span>Use the WhatsApp or Call button below to contact the ${roleLbl.toLowerCase()}</div>`);
       $("ownerDetail").innerHTML = detailHtml.join("");
 
       const cbWrap = $("contactButtonsWrap");
@@ -530,23 +539,23 @@ function PropertyDetailsInner() {
         const waBtn = document.createElement("a");
         waBtn.className = "btn-wa-contact";
         waBtn.href = waHref; waBtn.target = "_blank"; waBtn.rel = "noopener";
-        waBtn.innerHTML = `${waSvg} Contact Owner on WhatsApp`;
+        waBtn.innerHTML = `${waSvg} Contact ${roleLbl} on WhatsApp`;
         cbWrap.appendChild(waBtn);
       }
       if (ownerPhone) {
         const callBtn = document.createElement("a");
         callBtn.className = "btn-call-owner";
         callBtn.href = callHref;
-        callBtn.textContent = "📞 Call Owner";
+        callBtn.textContent = `📞 Call ${roleLbl}`;
         cbWrap.appendChild(callBtn);
       }
 
       const ocBtns = $("ownerContactBtns");
       ocBtns.innerHTML = "";
-      if (waNum) ocBtns.innerHTML += `<a class="oc-wa-btn" href="${waHref}" target="_blank" rel="noopener">${waSvg} WhatsApp Owner</a>`;
-      if (ownerPhone) ocBtns.innerHTML += `<a class="oc-call-btn" href="${callHref}">📞 Call Owner</a>`;
+      if (waNum) ocBtns.innerHTML += `<a class="oc-wa-btn" href="${waHref}" target="_blank" rel="noopener">${waSvg} WhatsApp ${roleLbl}</a>`;
+      if (ownerPhone) ocBtns.innerHTML += `<a class="oc-call-btn" href="${callHref}">📞 Call ${roleLbl}</a>`;
 
-      $("sbContactBtn").innerHTML = waNum ? `<a class="sb-wa" href="${waHref}" target="_blank" rel="noopener">${waSvg} Contact Owner</a>` : "";
+      $("sbContactBtn").innerHTML = waNum ? `<a class="sb-wa" href="${waHref}" target="_blank" rel="noopener">${waSvg} Contact ${roleLbl}</a>` : "";
 
       renderGallery(p);
       initScrollReveal();
