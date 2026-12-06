@@ -1,4 +1,4 @@
-    "use client";
+"use client";
 
 import { useEffect, useRef } from "react";
 import { onAuthStateChanged } from "firebase/auth";
@@ -79,7 +79,7 @@ const BODY_HTML = `
 <nav class="nav" id="navbar">
   <a href="/" class="brand">
     <div class="bgem">💎</div>
-    <span class="bname">Rentofer<span class="bai"></span></span>
+    <span class="bname">SmartRent<span class="bai">AI</span></span>
   </a>
   <div class="nav-links">
     <a class="nl" href="/">Home</a>
@@ -615,6 +615,27 @@ export default function PropertiesPage() {
       toast("💬 Opening WhatsApp chat with owner…");
     }
 
+    /* ── pre-fill filters from the link (e.g. coming from the home page search) ── */
+    function applyUrlParams() {
+      try {
+        const sp = new URLSearchParams(window.location.search);
+        const q = sp.get("q");
+        const city = sp.get("city");
+        const type = sp.get("type");
+        const budget = Number(sp.get("budget"));
+        if (q) $("searchQ").value = q;
+        if (city && [...$("searchCity").options].some((o) => o.value === city || o.text === city)) $("searchCity").value = city;
+        if (type) {
+          const t = RES_TYPE_MAP[type.toLowerCase()] || type.toLowerCase();
+          if ([...$("searchType").options].some((o) => o.value === t)) $("searchType").value = t;
+        }
+        if (budget > 0) {
+          budgetMax = budget;
+          updateBudget(budget);
+        }
+      } catch (e) {}
+    }
+
     function goToDetail(id) {
       window.location = "/property-detail?id=" + id;
     }
@@ -717,7 +738,7 @@ export default function PropertiesPage() {
       try {
         const [resSnap, comSnap] = await Promise.all([
           getDocs(query(collection(db, "properties"), where("approved", "==", true), limit(24))),
-          getDocs(query(collection(db, "commercialProperties"), limit(12))).catch(() => ({ forEach: () => {} })),
+          getDocs(query(collection(db, "commercialProperties"), where("approved", "==", true), limit(12))).catch(() => ({ forEach: () => {} })),
         ]);
 
         const rows = [];
@@ -726,7 +747,8 @@ export default function PropertiesPage() {
 
         if (rows.length && !cancelled) {
           currentProps = rows;
-          renderCards(currentProps);
+          applyUrlParams();
+          applyAllFilters();
           updateCounts(rows.length);
         }
       } catch (e) {
@@ -762,4 +784,4 @@ export default function PropertiesPage() {
   }, []);
 
   return <div className="properties-page" ref={rootRef} dangerouslySetInnerHTML={{ __html: BODY_HTML }} />;
-}    
+}
