@@ -217,7 +217,7 @@ export default function HomePage() {
     getDocs(query(collection(db, "properties"), where("approved", "==", true), limit(60)))
       .then((snap) => {
         if (cancelled) return;
-        const rows = snap.docs.map((d) => mapResidential({ id: d.id, ...d.data() }));
+        const rows = snap.docs.filter((d) => !["rented", "leased"].includes(String(d.data().status || "").toLowerCase())).map((d) => mapResidential({ id: d.id, ...d.data() }));
         rows.sort((a, b) => b.created - a.created);
         setRentItems(rows);
       })
