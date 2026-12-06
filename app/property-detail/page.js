@@ -99,6 +99,12 @@ const BODY_HTML = `
       <div class="sec-line"></div>
     </div>
 
+    <div class="rv d1" id="videoSection" style="display:none">
+      <div class="sec-h">Property Videos</div>
+      <div id="videoGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px"></div>
+      <div class="sec-line"></div>
+    </div>
+
     <div class="rv d2" id="amenSection" style="display:none">
       <div class="sec-h">Amenities &amp; Features</div>
       <div class="amen-grid" id="amenGrid"></div>
@@ -427,6 +433,15 @@ function PropertyDetailsInner() {
         } else {
           descEl.textContent = fullDesc;
         }
+      }
+
+      const videos = (Array.isArray(p.videos) ? p.videos : []).filter(Boolean);
+      if (videos.length > 0) {
+        $("videoSection").style.display = "block";
+        $("videoGrid").innerHTML = videos.map((u) => {
+          const poster = u.includes("/upload/") ? u.replace("/upload/", "/upload/so_0,f_jpg,q_auto/").replace(/\.[a-z0-9]+$/i, ".jpg") : "";
+          return `<video controls preload="metadata" playsinline ${poster ? `poster="${poster}"` : ""} src="${u}" style="width:100%;aspect-ratio:16/9;border-radius:14px;background:#000;object-fit:contain"></video>`;
+        }).join("");
       }
 
       const amenities = p.amenities || [];
