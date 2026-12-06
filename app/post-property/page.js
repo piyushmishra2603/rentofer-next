@@ -9,6 +9,7 @@ import "./page.css";
 const CLOUD_NAME = "dq3hko9hn";
 const UPLOAD_PRESET = "dl6dnzau";
 const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`;
+const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`;
 
 const BODY_HTML = `
 <div class="bg-scene"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
@@ -357,12 +358,11 @@ const BODY_HTML = `
         <div class="sec-divider"><span>Property Description</span></div>
 
         <div class="field" id="f-desc">
-          <label>Description <span class="req">*</span> <span class="hint-tag">min 50 characters</span></label>
+          <label>Description <span class="hint-tag">optional</span></label>
           <textarea id="description" maxlength="800"
             placeholder="Describe your property — natural light, room sizes, nearby metro/schools/IT parks, community vibe, what makes it special…"
             oninput="updateCharCount('description','descCount',800)"></textarea>
           <div class="char-count" id="descCount">0 / 800</div>
-          <div class="input-error">Description must be at least 50 characters.</div>
         </div>
 
         <div class="btn-row">
@@ -384,24 +384,48 @@ const BODY_HTML = `
 
         <div class="info-row info">
           <span class="ii">☁️</span>
-          <div>Photos upload to <strong>Cloudinary CDN</strong> for fast delivery worldwide. Max <strong>5 MB</strong> per photo · JPG, PNG, WEBP · Up to <strong>15 photos</strong>. Click ⭐ to set your cover photo.</div>
+          <div>Photos upload to <strong>Cloudinary CDN</strong> for fast delivery worldwide. Max <strong>5 MB</strong> per photo · JPG, PNG, WEBP · Up to <strong>20 photos</strong>. Click ⭐ to set your cover photo.</div>
         </div>
 
         <div class="photo-bar">
           <label style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--t2);font-weight:600;">Upload Photos</label>
-          <div class="photo-count-badge" id="photoCountBadge">0 / 15</div>
+          <div class="photo-count-badge" id="photoCountBadge">0 / 20</div>
         </div>
 
         <div id="dropZone" class="drop-zone">
           <span class="drop-icon">📸</span>
           <div class="drop-title">Drag &amp; Drop photos here</div>
           <div class="drop-sub">or click to browse from your device</div>
-          <span class="drop-limit">JPG · PNG · WEBP · Max 5 MB each · Up to 15 photos</span>
+          <span class="drop-limit">JPG · PNG · WEBP · Max 5 MB each · Up to 20 photos</span>
           <input type="file" id="imageInput" multiple accept="image/jpeg,image/png,image/webp" hidden>
         </div>
 
         <div id="imgGrid" class="img-grid"></div>
         <div id="uploadItemsList" style="margin-top:14px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="sec-header">
+          <div class="sec-tag">Optional</div>
+          <div class="sec-title" style="font-size:22px;">Property Videos 🎥</div>
+          <div class="sec-sub">A short walk-through video builds trust and brings more serious enquiries. Add up to <strong>5 videos</strong>.</div>
+        </div>
+
+        <div class="photo-bar">
+          <label style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--t2);font-weight:600;">Upload Videos</label>
+          <div class="photo-count-badge" id="videoCountBadge">0 / 5</div>
+        </div>
+
+        <div id="videoDropZone" class="drop-zone">
+          <span class="drop-icon">🎬</span>
+          <div class="drop-title">Drag &amp; Drop videos here</div>
+          <div class="drop-sub">or click to browse from your device</div>
+          <span class="drop-limit">MP4 · WEBM · MOV · Max 50 MB each · Up to 5 videos</span>
+          <input type="file" id="videoInput" multiple accept="video/mp4,video/webm,video/quicktime" hidden>
+        </div>
+
+        <div id="videoGrid" class="img-grid"></div>
+        <div id="videoUploadList" style="margin-top:14px;"></div>
       </div>
 
       <div class="card">
@@ -604,15 +628,9 @@ export default function PostPropertyPage() {
 
       const desc = $("description");
       const descF = $("f-desc");
-      if (!desc.value.trim() || desc.value.trim().length < 50) {
-        desc.classList.add("err");
-        descF.classList.add("error");
-        ok = false;
-        desc.scrollIntoView({ behavior: "smooth", block: "center" });
-      } else {
-        desc.classList.remove("err");
-        descF.classList.remove("error");
-      }
+      /* description is optional — nothing to validate */
+      desc.classList.remove("err");
+      descF.classList.remove("error");
 
       const ownerName = $("ownerName");
       const ownerNameF = $("f-ownerName");
@@ -747,8 +765,8 @@ export default function PostPropertyPage() {
       if (tooLarge.length) showToast(`${tooLarge.length} file(s) skipped — must be under 5 MB.`, "warn");
       if (wrongType.length) showToast(`${wrongType.length} file(s) skipped — JPG, PNG, WEBP only.`, "warn");
 
-      const remaining = 15 - uploadedFiles.length;
-      if (valid.length > remaining) showToast(`Only ${remaining} more photo(s) allowed (max 15).`, "warn");
+      const remaining = 20 - uploadedFiles.length;
+      if (valid.length > remaining) showToast(`Only ${remaining} more photo(s) allowed (max 20).`, "warn");
       valid.slice(0, remaining).forEach((file) => {
         uploadedFiles.push({ file, previewUrl: URL.createObjectURL(file), cloudinaryUrl: null, status: "pending" });
       });
@@ -789,9 +807,145 @@ export default function PostPropertyPage() {
       updatePhotoCount();
     }
 
+
+    /* ── VIDEO UPLOAD (optional, up to MAX_VIDEOS) ── */
+    const MAX_VIDEOS = 5;
+    const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
+    const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+    let uploadedVideos = [];
+    const videoDrop = $("videoDropZone");
+    const videoInput = $("videoInput");
+    const videoGrid = $("videoGrid");
+
+    const onVidDropClick = (e) => { if (e.target !== videoInput) videoInput.click(); };
+    const onVidDragOver = (e) => { e.preventDefault(); videoDrop.classList.add("drag-over"); };
+    const onVidDragLeave = () => videoDrop.classList.remove("drag-over");
+    const onVidDrop = (e) => { e.preventDefault(); videoDrop.classList.remove("drag-over"); addVideos([...e.dataTransfer.files]); };
+    const onVidChange = () => { addVideos([...videoInput.files]); videoInput.value = ""; };
+    if (videoDrop) {
+      videoDrop.addEventListener("click", onVidDropClick);
+      ["dragover", "dragenter"].forEach((ev) => videoDrop.addEventListener(ev, onVidDragOver));
+      ["dragleave", "dragend", "drop"].forEach((ev) => videoDrop.addEventListener(ev, onVidDragLeave));
+      videoDrop.addEventListener("drop", onVidDrop);
+      cleanupFns.push(() => {
+        videoDrop.removeEventListener("click", onVidDropClick);
+        ["dragover", "dragenter"].forEach((ev) => videoDrop.removeEventListener(ev, onVidDragOver));
+        ["dragleave", "dragend", "drop"].forEach((ev) => videoDrop.removeEventListener(ev, onVidDragLeave));
+        videoDrop.removeEventListener("drop", onVidDrop);
+      });
+    }
+    if (videoInput) {
+      videoInput.addEventListener("change", onVidChange);
+      cleanupFns.push(() => videoInput.removeEventListener("change", onVidChange));
+    }
+
+    function addVideos(newFiles) {
+      const tooLarge = newFiles.filter((f) => f.size > MAX_VIDEO_SIZE);
+      const wrongType = newFiles.filter((f) => !VIDEO_TYPES.includes(f.type));
+      const valid = newFiles.filter((f) => VIDEO_TYPES.includes(f.type) && f.size <= MAX_VIDEO_SIZE);
+      if (tooLarge.length) showToast(`${tooLarge.length} video(s) skipped — must be under 50 MB.`, "warn");
+      if (wrongType.length) showToast(`${wrongType.length} file(s) skipped — MP4, WEBM or MOV only.`, "warn");
+      const remaining = MAX_VIDEOS - uploadedVideos.length;
+      if (valid.length > remaining) showToast(`Only ${remaining} more video(s) allowed (max ${MAX_VIDEOS}).`, "warn");
+      valid.slice(0, remaining).forEach((file) => {
+        uploadedVideos.push({ file, previewUrl: URL.createObjectURL(file), url: null, status: "pending" });
+      });
+      renderVideoPreviews();
+    }
+
+    function renderVideoPreviews() {
+      videoGrid.innerHTML = "";
+      uploadedVideos.forEach((item, i) => {
+        const div = document.createElement("div");
+        div.className = "img-thumb";
+        div.innerHTML = `
+          <video src="${item.previewUrl}#t=0.5" preload="metadata" muted playsinline style="width:100%;height:100%;object-fit:cover;display:block;background:#000"></video>
+          <div class="img-overlay">
+            <div class="img-actions">
+              <button class="img-action-btn img-btn-remove" onclick="removeVid(${i})" title="Remove">✕</button>
+            </div>
+            <span class="img-badge img-badge-num">🎬 Video ${i + 1}</span>
+          </div>`;
+        videoGrid.appendChild(div);
+      });
+      const b = $("videoCountBadge");
+      if (b) b.textContent = `${uploadedVideos.length} / ${MAX_VIDEOS}`;
+    }
+
+    function removeVid(i) {
+      URL.revokeObjectURL(uploadedVideos[i].previewUrl);
+      uploadedVideos.splice(i, 1);
+      renderVideoPreviews();
+    }
+
+    function uploadSingleVideo(file, idx) {
+      return new Promise((resolve, reject) => {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("upload_preset", UPLOAD_PRESET);
+        fd.append("folder", "rentofer/property-videos");
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", CLOUDINARY_VIDEO_URL, true);
+        xhr.upload.onprogress = (e) => {
+          if (e.lengthComputable) {
+            const bar = $(`vi-bar-${idx}`);
+            if (bar) bar.style.width = Math.round((e.loaded / e.total) * 95) + "%";
+          }
+        };
+        xhr.onload = () => {
+          if (xhr.status === 200) {
+            try { resolve(JSON.parse(xhr.responseText).secure_url); } catch (e) { reject(e); }
+          } else {
+            reject(new Error(`Cloudinary HTTP ${xhr.status}`));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Network error during video upload"));
+        xhr.send(fd);
+      });
+    }
+
+    async function uploadAllVideos() {
+      const listEl = $("videoUploadList");
+      listEl.innerHTML = "";
+      const urls = [];
+      for (let i = 0; i < uploadedVideos.length; i++) {
+        const item = uploadedVideos[i];
+        const row = document.createElement("div");
+        row.className = "upload-item";
+        row.innerHTML = `
+          <span class="ui-icon">🎬</span>
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px">
+              <span class="ui-name">${item.file.name}</span>
+              <span class="ui-size">${(item.file.size / 1048576).toFixed(1)} MB</span>
+              <span class="ui-status" id="vi-st-${i}" style="color:var(--t3)">Uploading…</span>
+            </div>
+            <div class="ui-prog-wrap"><div class="ui-prog-bar" id="vi-bar-${i}"></div></div>
+          </div>`;
+        listEl.appendChild(row);
+        try {
+          const url = await uploadSingleVideo(item.file, i);
+          urls.push(url);
+          item.url = url;
+          item.status = "done";
+          const bar = $(`vi-bar-${i}`), st = $(`vi-st-${i}`);
+          if (bar) bar.style.width = "100%";
+          if (st) { st.textContent = "✓ Done"; st.style.color = "var(--emerald)"; }
+          row.classList.add("done");
+        } catch (err) {
+          item.status = "error";
+          const st = $(`vi-st-${i}`);
+          if (st) { st.textContent = "✗ Failed"; st.style.color = "var(--rose)"; }
+          row.classList.add("error");
+          console.error(`Video upload failed for ${item.file.name}:`, err);
+        }
+      }
+      return urls;
+    }
+
     function updatePhotoCount() {
       const b = $("photoCountBadge");
-      if (b) b.textContent = `${uploadedFiles.length} / 15`;
+      if (b) b.textContent = `${uploadedFiles.length} / 20`;
     }
 
     function uploadSingleImage(file, idx) {
@@ -906,6 +1060,7 @@ export default function PostPropertyPage() {
         ["OWNER", gv("ownerName")],
         ["PHONE", gv("ownerPhone")],
         ["PHOTOS", `${uploadedFiles.length} selected (uploaded on submit)`],
+        ["VIDEOS", uploadedVideos.length ? `${uploadedVideos.length} selected (uploaded on submit)` : "None"],
       ];
 
       let html = rows.map(([k, v]) => `<div class="summary-row"><span class="summary-key">${k}</span><span class="summary-val${k === "RENT" ? " price" : ""}">${v}</span></div>`).join("");
@@ -947,6 +1102,14 @@ export default function PostPropertyPage() {
         const imageUrls = await uploadAllToCloudinary();
         if (imageUrls.length === 0) throw new Error("All photo uploads failed. Please check your connection and try again.");
         if (imageUrls.length < uploadedFiles.length) showToast(`${uploadedFiles.length - imageUrls.length} photo(s) failed — continuing with ${imageUrls.length}.`, "warn");
+
+        let videoUrls = [];
+        if (uploadedVideos.length) {
+          if (btn) btn.innerHTML = "⏳ Uploading videos…";
+          showToast(`Uploading ${uploadedVideos.length} video(s)… this can take a minute.`, "info");
+          videoUrls = await uploadAllVideos();
+          if (videoUrls.length < uploadedVideos.length) showToast(`${uploadedVideos.length - videoUrls.length} video(s) failed — continuing without them.`, "warn");
+        }
 
         if (btn) btn.innerHTML = "⏳ Saving listing…";
         showToast("Photos uploaded! Saving to database…", "success");
@@ -993,6 +1156,8 @@ export default function PostPropertyPage() {
           images: imageUrls,
           coverImage: imageUrls[0] || null,
           imageCount: imageUrls.length,
+          videos: videoUrls,
+          videoCount: videoUrls.length,
           approved: false,
           status: "pending",
           views: 0,
@@ -1070,6 +1235,7 @@ export default function PostPropertyPage() {
     window.nextStep = nextStep;
     window.setCover = setCover;
     window.removeImg = removeImg;
+    window.removeVid = removeVid;
     window.submitProperty = submitProperty;
     window.showToast = showToast;
 
@@ -1087,6 +1253,7 @@ export default function PostPropertyPage() {
       delete window.nextStep;
       delete window.setCover;
       delete window.removeImg;
+      delete window.removeVid;
       delete window.submitProperty;
       delete window.showToast;
     };
