@@ -20,6 +20,78 @@ import "./page.css";
 
 const ADMIN_EMAIL = "piyushmishra1903@gmail.com";
 
+/* Cloudinary (same account the posting forms use) */
+const CLOUD_NAME = "dq3hko9hn";
+const UPLOAD_PRESET = "dl6dnzau";
+const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`;
+const MAX_PHOTOS = 15;
+
+async function uploadPhoto(file) {
+  const fd = new FormData();
+  fd.append("file", file);
+  fd.append("upload_preset", UPLOAD_PRESET);
+  fd.append("folder", "smartrent/properties");
+  const res = await fetch(CLOUDINARY_URL, { method: "POST", body: fd });
+  if (!res.ok) throw new Error("Upload failed (" + res.status + ")");
+  const data = await res.json();
+  return data.secure_url.replace("/upload/", "/upload/f_auto,q_auto:good/");
+}
+
+const STYLES = `
+@keyframes cvxFade{from{opacity:0}to{opacity:1}}
+@keyframes cvxPop{0%{opacity:0;transform:translateY(34px) scale(.9) rotateX(8deg)}60%{opacity:1;transform:translateY(-4px) scale(1.01) rotateX(0)}100%{opacity:1;transform:none}}
+@keyframes cvxSpin{to{transform:rotate(360deg)}}
+.owner-dashboard-page .prop-img-wrap{position:relative}
+.cvx-chg{position:absolute;right:10px;bottom:10px;z-index:3;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:999px;font-weight:700;font-size:12px;line-height:1;font-family:inherit;color:#fff;background:rgba(15,23,42,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 6px 18px rgba(0,0,0,.28);transition:transform .15s,background .15s}
+.cvx-chg:hover{transform:translateY(-2px);background:rgba(26,86,219,.92)}
+.cvx-bg{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle at 30% 20%,rgba(37,99,235,.35),transparent 55%),rgba(10,15,30,.66);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);animation:cvxFade .2s ease;perspective:1200px}
+.cvx-modal{position:relative;width:100%;max-width:640px;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border-radius:24px;background:var(--card,#fff);color:var(--text,#0f172a);box-shadow:0 40px 90px -20px rgba(2,6,23,.65),0 0 0 1px rgba(255,255,255,.08);animation:cvxPop .46s cubic-bezier(.2,.9,.3,1.15)}
+.cvx-banner{position:relative;height:170px;flex:none;background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#7c3aed);overflow:hidden}
+.cvx-banner img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .6s}
+.cvx-modal:hover .cvx-banner img{transform:scale(1.04)}
+.cvx-banner:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(2,6,23,.15) 0%,rgba(2,6,23,.78) 100%)}
+.cvx-banner-txt{position:absolute;left:22px;right:60px;bottom:16px;z-index:2;color:#fff}
+.cvx-eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;opacity:.85}
+.cvx-title{font-size:20px;font-weight:800;line-height:1.25;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cvx-x{position:absolute;top:14px;right:14px;z-index:3;width:36px;height:36px;border:0;border-radius:50%;cursor:pointer;color:#fff;font-size:16px;background:rgba(15,23,42,.55);backdrop-filter:blur(6px);transition:transform .2s,background .2s}
+.cvx-x:hover{transform:rotate(90deg);background:rgba(239,68,68,.9)}
+.cvx-tabs{display:flex;gap:6px;padding:12px 18px 0;flex:none}
+.cvx-tab{flex:1;border:0;cursor:pointer;padding:11px 10px;border-radius:12px 12px 0 0;font-weight:700;font-size:13px;line-height:1;font-family:inherit;color:var(--text3,#64748b);background:transparent;border-bottom:3px solid transparent;transition:.15s}
+.cvx-tab.on{color:var(--blue2,#1a56db);border-bottom-color:var(--blue2,#1a56db);background:var(--blue5,#eff6ff)}
+.cvx-body{padding:18px 20px 8px;overflow-y:auto;flex:1}
+.cvx-grp{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:var(--text3,#64748b);margin:4px 0 10px}
+.cvx-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cvx-f{margin-bottom:13px}
+.cvx-f label{display:block;font-size:12px;font-weight:700;margin-bottom:6px;color:var(--text2,#334155)}
+.cvx-f input,.cvx-f textarea{width:100%;box-sizing:border-box;padding:11px 13px;border-radius:12px;border:1.5px solid var(--border,#e2e8f0);background:var(--bg,#f8fafc);color:inherit;font-weight:500;font-size:14px;line-height:1.4;font-family:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+.cvx-f input:focus,.cvx-f textarea:focus{border-color:var(--blue2,#1a56db);box-shadow:0 0 0 4px rgba(37,99,235,.14);background:var(--card,#fff)}
+.cvx-hint{font-size:12px;color:var(--text3,#64748b);margin:0 0 12px;line-height:1.5}
+.cvx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-bottom:14px}
+.cvx-ph{position:relative;aspect-ratio:4/3;border-radius:14px;overflow:hidden;cursor:pointer;border:3px solid transparent;background:#e2e8f0;transition:transform .18s,box-shadow .18s,border-color .18s}
+.cvx-ph:hover{transform:translateY(-3px) scale(1.02);box-shadow:0 12px 24px -8px rgba(2,6,23,.4)}
+.cvx-ph img{width:100%;height:100%;object-fit:cover;display:block}
+.cvx-ph.cover{border-color:#f59e0b;box-shadow:0 0 0 4px rgba(245,158,11,.22)}
+.cvx-badge{position:absolute;left:6px;top:6px;padding:4px 8px;border-radius:999px;font-weight:800;font-size:10px;line-height:1;font-family:inherit;letter-spacing:.05em;color:#451a03;background:linear-gradient(135deg,#fde68a,#f59e0b)}
+.cvx-set{position:absolute;left:0;right:0;bottom:0;padding:18px 6px 6px;text-align:center;font-weight:700;font-size:11px;line-height:1;font-family:inherit;color:#fff;background:linear-gradient(transparent,rgba(2,6,23,.8));opacity:0;transition:opacity .15s}
+.cvx-ph:hover .cvx-set{opacity:1}
+.cvx-del{position:absolute;right:6px;top:6px;width:24px;height:24px;border:0;border-radius:50%;cursor:pointer;color:#fff;font-size:11px;background:rgba(15,23,42,.7);opacity:0;transition:.15s}
+.cvx-ph:hover .cvx-del{opacity:1}
+.cvx-del:hover{background:#ef4444}
+.cvx-drop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:20px 14px;border-radius:16px;cursor:pointer;text-align:center;border:2px dashed var(--blue3,#93c5fd);background:var(--blue5,#eff6ff);color:var(--blue2,#1a56db);font-weight:700;font-size:13.5px;transition:.15s}
+.cvx-drop:hover{background:#dbeafe;transform:translateY(-1px)}
+.cvx-drop small{font-weight:500;color:var(--text3,#64748b);font-size:12px}
+.cvx-spin{width:16px;height:16px;border-radius:50%;border:2.5px solid currentColor;border-right-color:transparent;display:inline-block;animation:cvxSpin .7s linear infinite;vertical-align:-3px;margin-right:6px}
+.cvx-err{margin-top:10px;font-size:12.5px;color:#dc2626;font-weight:600}
+.cvx-foot{flex:none;display:flex;gap:10px;justify-content:flex-end;align-items:center;padding:14px 20px;border-top:1px solid var(--border,#e2e8f0);background:var(--card,#fff)}
+.cvx-foot .cvx-note{margin-right:auto;font-size:12px;color:var(--text3,#64748b)}
+@media(max-width:640px){
+  .cvx-bg{align-items:flex-end;padding:0}
+  .cvx-modal{max-width:none;max-height:94vh;border-radius:24px 24px 0 0}
+  .cvx-banner{height:130px}
+  .cvx-row{grid-template-columns:1fr}
+}
+`;
+
 /* ── helpers ── */
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
 
@@ -66,6 +138,11 @@ export default function OwnerDashboardPage() {
   const [form, setForm] = useState({});
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(null); // property pending delete confirmation
+  const [editTab, setEditTab] = useState("details");
+  const [photos, setPhotos] = useState([]);
+  const [cover, setCover] = useState("");
+  const [uploading, setUploading] = useState(0);
+  const [photoErr, setPhotoErr] = useState("");
 
   const [enqFilter, setEnqFilter] = useState("all");
   const [profForm, setProfForm] = useState({ name: "", phone: "", city: "" });
@@ -134,6 +211,19 @@ export default function OwnerDashboardPage() {
     };
   }, [user]);
 
+  /* ── pop-out: close on Esc and lock page scroll while open ── */
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (e) => e.key === "Escape" && setEditing(null);
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [editing]);
+
   /* ── derived numbers ── */
   const enqByProp = useMemo(() => {
     const m = {};
@@ -165,7 +255,12 @@ export default function OwnerDashboardPage() {
     window.scrollTo({ top: 0 });
   }
 
-  function openEdit(p) {
+  function openEdit(p, tab = "details") {
+    const list = [...new Set([...(Array.isArray(p.images) ? p.images : []), p.coverImage].filter(Boolean))];
+    setPhotos(list);
+    setCover(p.coverImage || list[0] || "");
+    setEditTab(tab);
+    setPhotoErr("");
     setEditing(p);
     setForm({
       title: p.title || "",
@@ -178,8 +273,40 @@ export default function OwnerDashboardPage() {
     });
   }
 
+  async function addPhotos(fileList) {
+    const files = [...fileList];
+    const OK = ["image/jpeg", "image/png", "image/webp"];
+    setPhotoErr("");
+    const room = MAX_PHOTOS - photos.length;
+    if (room <= 0) return setPhotoErr(`You can keep up to ${MAX_PHOTOS} photos.`);
+    const valid = files.filter((f) => OK.includes(f.type) && f.size <= 5 * 1024 * 1024).slice(0, room);
+    if (valid.length < files.length) setPhotoErr("Some files were skipped. Use JPG, PNG or WEBP under 5 MB.");
+    if (!valid.length) return;
+    setUploading((n) => n + valid.length);
+    for (const f of valid) {
+      try {
+        const url = await uploadPhoto(f);
+        setPhotos((cur) => [...cur, url]);
+        setCover((c) => c || url);
+      } catch (e) {
+        console.error(e);
+        setPhotoErr("One photo could not be uploaded. Please check your connection and try again.");
+      }
+      setUploading((n) => n - 1);
+    }
+  }
+
+  function removePhoto(url) {
+    if (photos.length <= 1) return showToast("⚠️ A listing needs at least one photo");
+    const next = photos.filter((u) => u !== url);
+    setPhotos(next);
+    if (cover === url) setCover(next[0]);
+  }
+
   async function saveEdit() {
     if (!editing) return;
+    if (uploading > 0) return showToast("⏳ Please wait for photos to finish uploading");
+    if (photos.length < 1) return showToast("⚠️ Please keep at least one photo");
     if ((form.title || "").trim().length < 10) return showToast("⚠️ Title must be at least 10 characters");
     if (!form.price || Number(form.price) < 1000) return showToast("⚠️ Enter a valid monthly rent (min ₹1,000)");
     setSaving(true);
@@ -190,6 +317,9 @@ export default function OwnerDashboardPage() {
         deposit: form.deposit ? Number(form.deposit) : null,
         availableFrom: form.availableFrom || null,
         description: (form.description || "").trim(),
+        images: photos,
+        coverImage: photos.includes(cover) ? cover : photos[0],
+        imageCount: photos.length,
         "owner.phone": (form.phone || "").trim(),
         "owner.whatsapp": (form.whatsapp || form.phone || "").trim(),
         updatedAt: serverTimestamp(),
@@ -259,12 +389,13 @@ export default function OwnerDashboardPage() {
   /* ── render ── */
   return (
     <div className="owner-dashboard-page" data-theme="light">
+      <style>{STYLES}</style>
       {/* SIDEBAR */}
       <nav className={`sidebar ${sidebarOpen ? "open" : ""}`}>
         <div className="sidebar-logo">
-          <div className="logo-mark">S</div>
+          <div className="logo-mark">R</div>
           <div>
-            <div className="logo-text">Smart<span>Rent</span></div>
+            <div className="logo-text">Rent<span>ofer</span></div>
             <div className="logo-sub">Owner Dashboard</div>
           </div>
         </div>
@@ -396,6 +527,7 @@ export default function OwnerDashboardPage() {
                       <div className="property-card" key={p.id}>
                         <div className="prop-img-wrap">
                           {img ? <img src={img} alt={p.title} loading="lazy" /> : <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 54 }}>🏠</div>}
+                          <button className="cvx-chg" onClick={() => openEdit(p, "photos")} title="Change cover photo">🖼 Change cover</button>
                           <div className="prop-status">
                             {p.approved ? <span className="badge badge-green">Live</span> : <span className="badge badge-orange">Pending review</span>}
                           </div>
@@ -409,7 +541,7 @@ export default function OwnerDashboardPage() {
                           </div>
                         </div>
                         <div className="prop-actions">
-                          <Link className="btn btn-secondary btn-sm" href={`/property-details?id=${p.id}`}>👁 View</Link>
+                          <Link className="btn btn-secondary btn-sm" href={`/property-detail?id=${p.id}`}>👁 View</Link>
                           <button className="btn btn-primary btn-sm" onClick={() => openEdit(p)}>✏️ Edit</button>
                           <button className="btn btn-danger btn-sm" onClick={() => setDeleting(p)}>🗑 Remove</button>
                           {(enqByProp[p.id] || 0) > 0 && (
@@ -447,7 +579,7 @@ export default function OwnerDashboardPage() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   {visibleEnq.map((e) => {
                     const isNew = (e.status || "new") === "new";
-                    const wa = waLink(e.phone, `Hi ${e.name || ""}, this is regarding your enquiry for "${e.propertyTitle || "my property"}" on SmartRent.`);
+                    const wa = waLink(e.phone, `Hi ${e.name || ""}, this is regarding your enquiry for "${e.propertyTitle || "my property"}" on Rentofer.`);
                     return (
                       <div className="lead-card" key={e.id}>
                         <div className="lead-avatar">{initials(e.name)}</div>
@@ -503,25 +635,70 @@ export default function OwnerDashboardPage() {
         </div>
       </div>
 
-      {/* EDIT MODAL */}
+      {/* EDIT POP-OUT */}
       {editing && (
-        <div className="od-modal-bg" onClick={(e) => e.target === e.currentTarget && setEditing(null)}>
-          <div className="od-modal">
-            <h3>Edit property</h3>
-            <div className="od-field"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={90} /></div>
-            <div className="od-row">
-              <div className="od-field"><label>Monthly rent (₹)</label><input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
-              <div className="od-field"><label>Security deposit (₹)</label><input type="number" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} /></div>
+        <div className="cvx-bg" onClick={(e) => e.target === e.currentTarget && setEditing(null)}>
+          <div className="cvx-modal" role="dialog" aria-modal="true" aria-label="Edit property">
+            <div className="cvx-banner">
+              {cover && <img src={cover} alt="" />}
+              <button className="cvx-x" onClick={() => setEditing(null)} aria-label="Close">✕</button>
+              <div className="cvx-banner-txt">
+                <div className="cvx-eyebrow">Editing your listing</div>
+                <div className="cvx-title">{form.title || "Untitled property"}</div>
+              </div>
             </div>
-            <div className="od-field"><label>Available from</label><input type="date" value={form.availableFrom} onChange={(e) => setForm({ ...form, availableFrom: e.target.value })} /></div>
-            <div className="od-row">
-              <div className="od-field"><label>Contact phone</label><input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
-              <div className="od-field"><label>WhatsApp number</label><input type="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} /></div>
+
+            <div className="cvx-tabs">
+              <button className={`cvx-tab ${editTab === "details" ? "on" : ""}`} onClick={() => setEditTab("details")}>✏️ Details</button>
+              <button className={`cvx-tab ${editTab === "photos" ? "on" : ""}`} onClick={() => setEditTab("photos")}>🖼 Photos &amp; Cover ({photos.length})</button>
             </div>
-            <div className="od-field"><label>Description</label><textarea rows={5} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={800} /></div>
-            <div className="od-actions">
+
+            <div className="cvx-body">
+              {editTab === "details" && (
+                <>
+                  <div className="cvx-grp">Listing</div>
+                  <div className="cvx-f"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} maxLength={90} /></div>
+                  <div className="cvx-row">
+                    <div className="cvx-f"><label>Monthly rent (₹)</label><input type="number" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} /></div>
+                    <div className="cvx-f"><label>Security deposit (₹)</label><input type="number" value={form.deposit} onChange={(e) => setForm({ ...form, deposit: e.target.value })} /></div>
+                  </div>
+                  <div className="cvx-f"><label>Available from</label><input type="date" value={form.availableFrom} onChange={(e) => setForm({ ...form, availableFrom: e.target.value })} /></div>
+                  <div className="cvx-grp" style={{ marginTop: 8 }}>Contact</div>
+                  <div className="cvx-row">
+                    <div className="cvx-f"><label>Contact phone</label><input type="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
+                    <div className="cvx-f"><label>WhatsApp number</label><input type="tel" value={form.whatsapp} onChange={(e) => setForm({ ...form, whatsapp: e.target.value })} /></div>
+                  </div>
+                  <div className="cvx-grp" style={{ marginTop: 8 }}>About</div>
+                  <div className="cvx-f"><label>Description</label><textarea rows={5} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} maxLength={800} /></div>
+                </>
+              )}
+
+              {editTab === "photos" && (
+                <>
+                  <p className="cvx-hint">Tap a photo to make it the <b>cover</b> — it&apos;s the first picture people see on the listing card. Add more photos below.</p>
+                  <div className="cvx-grid">
+                    {photos.map((u) => (
+                      <div key={u} className={`cvx-ph ${u === cover ? "cover" : ""}`} onClick={() => setCover(u)}>
+                        <img src={u} alt="" loading="lazy" />
+                        {u === cover ? <span className="cvx-badge">★ COVER</span> : <span className="cvx-set">Set as cover</span>}
+                        <button className="cvx-del" title="Remove photo" onClick={(e) => { e.stopPropagation(); removePhoto(u); }}>✕</button>
+                      </div>
+                    ))}
+                  </div>
+                  <label className="cvx-drop">
+                    {uploading > 0 ? <span><span className="cvx-spin" />Uploading {uploading} photo{uploading > 1 ? "s" : ""}…</span> : <span>＋ Add new photos</span>}
+                    <small>JPG, PNG or WEBP · max 5 MB each · up to {MAX_PHOTOS} photos</small>
+                    <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { addPhotos(e.target.files); e.target.value = ""; }} />
+                  </label>
+                  {photoErr && <div className="cvx-err">{photoErr}</div>}
+                </>
+              )}
+            </div>
+
+            <div className="cvx-foot">
+              <span className="cvx-note">{editTab === "photos" ? "Changes apply after you save" : "Edits go live right away"}</span>
               <button className="btn btn-secondary" onClick={() => setEditing(null)}>Cancel</button>
-              <button className="btn btn-primary" disabled={saving} onClick={saveEdit}>{saving ? "Saving…" : "Save changes"}</button>
+              <button className="btn btn-primary" disabled={saving || uploading > 0} onClick={saveEdit}>{saving ? "Saving…" : "Save changes"}</button>
             </div>
           </div>
         </div>
