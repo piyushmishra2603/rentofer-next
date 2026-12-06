@@ -4,11 +4,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { onAuthStateChanged, signOut } from "firebase/auth";
-import { collection, getCountFromServer, query, where } from "firebase/firestore";
+import { collection, getCountFromServer, getDocs, limit, query, where } from "firebase/firestore";
 import { db, auth } from "@/lib/firebase";
 import "./page.css";
 
-/* ── static data (ported 1:1 from index.html) ── */
+/* ───────────────────────── static data ───────────────────────── */
 const HERO_IMAGES = [
   "https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=1600&q=75",
   "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=1600&q=75",
@@ -18,77 +18,177 @@ const HERO_IMAGES = [
 ];
 
 const MARQUEE_ITEMS = [
-  { i: "✅", t: <><strong>100%</strong> Verified Listings</> },
-  { i: "🏙️", t: <><strong>15+</strong> Cities Covered</> },
-  { i: "⚡", t: <><strong>Zero Brokerage</strong> Always</> },
-  { i: "🔒", t: <><strong>KYC-Verified</strong> Landlords</> },
-  { i: "📞", t: <><strong>Direct</strong> Owner Connect</> },
-  { i: "🏠", t: <><strong>Handpicked</strong> Properties</> },
-  { i: "⭐", t: <><strong>4.8/5</strong> Avg Rating</> },
-  { i: "🔧", t: <><strong>Home Services</strong> Coming Soon</> },
-  { i: "🏡", t: <><strong>Zero</strong> Hidden Charges</> },
-  { i: "📱", t: <><strong>Mobile-Friendly</strong> Platform</> },
-];
-
-const SERVICES = [
-  { href: "/plumber", icon: "🔧", name: "Plumber", desc: "Leaks, pipe fitting, bathroom repairs, drainage issues — same-day availability.", price: "From ₹299", c1: "#2563eb", c2: "#3b82f6" },
-  { href: "/electrician", icon: "⚡", name: "Electrician", desc: "Wiring, fan & light installation, switchboard repairs, short circuit fixes.", price: "From ₹349", c1: "#10b981", c2: "#10b981" },
-  { href: "/carpenter", icon: "🪚", name: "Carpenter", desc: "Furniture assembly, door & window repairs, wardrobes, custom woodwork.", price: "From ₹399", c1: "#2563eb", c2: "#10b981" },
-  { href: "/painter", icon: "🎨", name: "Painter", desc: "Interior & exterior painting, waterproofing, texture finish, touch-ups.", price: "From ₹499", c1: "#3b82f6", c2: "#2563eb" },
-  { href: "/movers-packers", icon: "🚚", name: "Movers & Packers", desc: "Safe packing, loading, transportation & unloading — complete home shifting.", price: "From ₹1,999", c1: "#10b981", c2: "#2563eb" },
-  { href: "/home-cleaner", icon: "🧹", name: "Home Cleaner", desc: "Full flat cleaning, sofa cleaning, bathroom scrub, move-in/out deep cleaning.", price: "From ₹499", c1: "#2563eb", c2: "#3b82f6" },
-];
-
-const CATEGORIES = [
-  { href: "/properties", icon: "🏠", name: "PG", cg: "rgba(37,99,235,.06)" },
-  { href: "/properties", icon: "🏢", name: "Hostel", cg: "rgba(16,185,129,.05)" },
-  { href: "/properties", icon: "🏡", name: "Flat / Apartment", cg: "rgba(37,99,235,.04)" },
-  { href: "/properties", icon: "🤝", name: "Co-living", cg: "rgba(16,185,129,.04)" },
-  { href: "/properties", icon: "🏗️", name: "Builder Floors", cg: "rgba(37,99,235,.03)" },
-  { href: "/commercial", icon: "🏪", name: "Commercial", cg: "rgba(16,185,129,.03)" },
+  { i: "⚡", t: <><strong>Zero</strong> Brokerage on Rentofer</> },
+  { i: "🆓", t: <><strong>Free</strong> for Tenants &amp; Owners</> },
+  { i: "🛡️", t: <><strong>Reviewed</strong> Before Going Live</> },
+  { i: "🔑", t: <><strong>Owner</strong> or <strong>Agent</strong> Clearly Shown</> },
+  { i: "📞", t: <><strong>Direct</strong> WhatsApp &amp; Call</> },
+  { i: "🎥", t: <><strong>Photos</strong> &amp; Videos of Every Home</> },
+  { i: "🏢", t: <><strong>Homes</strong> &amp; Commercial Spaces</> },
 ];
 
 const CITIES = [
-  { href: "/properties", flag: "🌆", name: "Hyderabad" },
-  { href: "/properties", flag: "🌇", name: "Bangalore" },
-  { href: "/properties", flag: "🏙️", name: "Mumbai" },
-  { href: "/properties", flag: "🏛️", name: "Delhi / NCR" },
-  { href: "/properties", flag: "🌃", name: "Chennai" },
+  { flag: "🌆", name: "Hyderabad" },
+  { flag: "🌇", name: "Bangalore" },
+  { flag: "🏙️", name: "Mumbai" },
+  { flag: "🏛️", name: "Delhi NCR" },
+  { flag: "🌃", name: "Chennai" },
+  { flag: "🏞️", name: "Pune" },
+  { flag: "🌉", name: "Kolkata" },
+  { flag: "🏬", name: "Noida" },
+  { flag: "🕌", name: "Ahmedabad" },
 ];
 
-const TESTIMONIALS = [
-  { avatar: "A", avatarBg: null, name: "Aditya Sharma", role: "Software Engineer · Hyderabad", quote: "Found my PG in Banjara Hills within two days. Verified photos, direct owner contact, zero brokerage. SmartRent is the best rental platform I have ever used." },
-  { avatar: "P", avatarBg: "linear-gradient(135deg,#e11d48,#9b79ff)", name: "Priya Menon", role: "UX Designer · Bangalore", quote: "The search is spot on. It showed exactly what I needed — a girls-only PG near my office, with meals and AC, under ₹8,000. Moved in within the week." },
-  { avatar: "R", avatarBg: null, name: "Rajan Verma", role: "Property Owner · Mumbai", quote: "Listing my hostel was effortless and free. I received genuine inquiries within days. The owner dashboard makes managing bookings a real pleasure." },
+const RENT_TYPES = ["Apartment", "Independent House", "Villa", "Studio", "Builder Floor", "PG / Hostel"];
+const COM_TYPES = ["Office", "Retail", "Coworking", "Warehouse", "Industrial", "Showroom"];
+const BHKS = ["1 RK / Studio", "1 BHK", "2 BHK", "3 BHK", "4 BHK", "4+ BHK"];
+const BUDGETS = [
+  { v: 10000, l: "Up to ₹10,000" },
+  { v: 20000, l: "Up to ₹20,000" },
+  { v: 30000, l: "Up to ₹30,000" },
+  { v: 50000, l: "Up to ₹50,000" },
+  { v: 100000, l: "Up to ₹1,00,000" },
 ];
 
-const SOON_MSG = "🔒 Home services are coming soon — stay tuned!";
-const LOCKED = { opacity: 0.55, cursor: "not-allowed" };
+const CATEGORIES = [
+  { name: "Flats & Apartments", icon: "🏡", tab: "rent", type: "Apartment", cg: "rgba(37,99,235,.05)" },
+  { name: "Independent Houses", icon: "🏠", tab: "rent", type: "Independent House", cg: "rgba(16,185,129,.05)" },
+  { name: "PG & Hostels", icon: "🛏️", tab: "rent", type: "PG / Hostel", cg: "rgba(37,99,235,.04)" },
+  { name: "Villas", icon: "🏰", tab: "rent", type: "Villa", cg: "rgba(16,185,129,.04)" },
+  { name: "Offices", icon: "🖥️", tab: "commercial", type: "Office", cg: "rgba(37,99,235,.03)" },
+  { name: "Shops & Showrooms", icon: "🏪", tab: "commercial", type: "Retail", cg: "rgba(16,185,129,.03)" },
+];
 
 const FAQS = [
-  { q: "Is Rentofer really free for tenants?", a: "Yes. Browsing, searching and directly contacting property owners is completely free for tenants — there is no brokerage fee at any stage." },
-  { q: "How are properties verified?", a: "Every listing goes through KYC document checks and a physical ground-team visit before it goes live, so photos and pricing match reality." },
-  { q: "How quickly can I list my property?", a: "Most owners go live in under 30 minutes — add your photos, set your price, and verified tenant inquiries start coming in the same day." },
-  { q: "Do you offer home services outside rentals?", a: "Not yet — plumbers, electricians, carpenters, painters, movers and cleaners are coming soon. Stay tuned!" },
-  { q: "Which cities does Rentofer cover?", a: "We currently cover 15+ Indian cities including Hyderabad, Bangalore, Mumbai, Delhi/NCR and Chennai, with more being added regularly." },
+  { q: "Is Rentofer free?", a: "Yes. Searching, contacting owners and agents, and listing a property are all free. Rentofer does not charge brokerage." },
+  { q: "Are the listings checked?", a: "Every listing is reviewed by our team before it appears on the site. We still recommend that you visit the property in person and check the documents before paying anything." },
+  { q: "What is the difference between Owner and Agent listings?", a: "Each listing shows whether it was posted by the property owner or by an agent acting for the owner, so you know who you are talking to. Agents may charge their own fees, so ask before you proceed." },
+  { q: "How do I contact the owner?", a: "Open a listing and use the WhatsApp or Call button. Phone numbers are partly hidden on the page to protect owners from spam." },
+  { q: "How do I list my property?", a: "Sign in, choose Post Property, and fill in three short steps with photos and optional videos. Your listing goes live after review." },
 ];
 
-const BLOG_POSTS = [
-  { tag: "Tenant Guide", img: "https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=800&q=70", meta: "5 min read · Renting Tips", title: "7 Questions to Ask Before You Sign a Rental Agreement", desc: "A quick checklist that helps first-time renters avoid the most common lease-signing mistakes." },
-  { tag: "Owner Tips", img: "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=70", meta: "4 min read · For Owners", title: "How KYC Verification Gets You Better Tenants, Faster", desc: "Why verified listings consistently receive higher-quality inquiries and close faster." },
-  { tag: "City Guide", img: "https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=800&q=70", meta: "6 min read · City Guides", title: "Best Neighbourhoods for Young Professionals in Hyderabad", desc: "Commute times, PG density and nightlife — a locality-by-locality breakdown." },
-];
+const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+
+function toMs(ts) {
+  try {
+    if (!ts) return 0;
+    if (ts.toMillis) return ts.toMillis();
+    if (ts.seconds) return ts.seconds * 1000;
+    const t = new Date(ts).getTime();
+    return isNaN(t) ? 0 : t;
+  } catch {
+    return 0;
+  }
+}
+
+function mapResidential(d) {
+  const img = d.coverImage || (Array.isArray(d.images) && d.images[0]) || "";
+  return {
+    id: d.id,
+    kind: "rent",
+    href: `/property-detail?id=${encodeURIComponent(d.id)}`,
+    title: d.title || "Untitled property",
+    price: Number(d.price) || 0,
+    monthly: Number(d.price) || 0,
+    per: "month",
+    city: d.city || "",
+    place: [d.locality, d.city].filter(Boolean).join(", "),
+    type: d.type || "",
+    bhk: d.bhk || "",
+    chips: [d.bhk, d.furnishing].filter(Boolean),
+    img,
+    role: String(d.postedAs || d.owner?.role || "").toLowerCase() === "agent" ? "Agent" : "Owner",
+    hasVideo: Array.isArray(d.videos) && d.videos.length > 0,
+    created: toMs(d.createdAt),
+  };
+}
+
+function mapCommercial(d) {
+  const img = d.coverPhoto || (Array.isArray(d.photos) && d.photos[0]) || "";
+  const price = Number(d.price) || 0;
+  const sqft = Number(String(d.sqft || "").replace(/,/g, "")) || 0;
+  const perSqft = /sq/i.test(d.per || "");
+  return {
+    id: d.id,
+    kind: "commercial",
+    href: `/commercial-detail?id=${encodeURIComponent(d.id)}`,
+    title: d.name || "Untitled space",
+    price,
+    monthly: perSqft ? price * sqft : price,
+    per: perSqft ? "sq.ft / month" : "month",
+    city: d.city || "",
+    place: [d.area, d.city].filter(Boolean).join(", "),
+    type: d.type || "",
+    bhk: "",
+    chips: [d.type, sqft ? `${sqft.toLocaleString("en-IN")} sq.ft` : ""].filter(Boolean),
+    img,
+    role: String(d.postedAs || d.owner?.role || "").toLowerCase() === "agent" ? "Agent" : "Owner",
+    hasVideo: false,
+    created: toMs(d.createdAt),
+  };
+}
+
+/* ───────────────────────── extra styles (scoped) ───────────────────────── */
+const STYLES = `
+.home-page .lx-search{max-width:1000px;margin:26px auto 0;background:rgba(255,255,255,.97);border-radius:22px;padding:14px;box-shadow:0 26px 60px -18px rgba(2,6,23,.55);text-align:left;position:relative;z-index:5}
+.home-page .lx-tabs{display:flex;gap:6px;margin:0 0 12px 4px}
+.home-page .lx-tab{border:0;cursor:pointer;padding:9px 18px;border-radius:999px;font-weight:700;font-size:13px;background:#eef2ff;color:#334155;transition:.15s}
+.home-page .lx-tab.on{background:#2563eb;color:#fff;box-shadow:0 8px 18px -8px rgba(37,99,235,.8)}
+.home-page .lx-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr auto;gap:10px}
+.home-page .lx-f{display:flex;align-items:center;gap:8px;background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:14px;padding:0 12px;min-height:50px;transition:.15s}
+.home-page .lx-f:focus-within{border-color:#2563eb;background:#fff;box-shadow:0 0 0 4px rgba(37,99,235,.12)}
+.home-page .lx-f input,.home-page .lx-f select{flex:1;min-width:0;border:0;outline:0;background:transparent;color:#0f172a;font-size:14px;font-weight:600;padding:12px 0;font-family:inherit}
+.home-page .lx-go{border:0;cursor:pointer;border-radius:14px;padding:0 26px;min-height:50px;font-weight:800;font-size:15px;color:#fff;background:linear-gradient(135deg,#2563eb,#1d4ed8);box-shadow:0 12px 24px -10px rgba(37,99,235,.9);transition:transform .15s}
+.home-page .lx-go:hover{transform:translateY(-2px)}
+.home-page .lx-sec{padding:70px 0 20px}
+.home-page .lx-head{display:flex;justify-content:space-between;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+.home-page .lx-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:18px}
+.home-page .lx-card{display:block;text-decoration:none;color:inherit;background:#fff;border-radius:20px;overflow:hidden;border:1px solid rgba(15,23,42,.08);box-shadow:0 10px 30px -18px rgba(15,23,42,.35);transition:transform .22s,box-shadow .22s}
+.home-page .lx-card:hover{transform:translateY(-6px);box-shadow:0 24px 44px -20px rgba(37,99,235,.45)}
+.home-page .lx-img{position:relative;aspect-ratio:4/3;background:linear-gradient(135deg,#dbeafe,#e0e7ff);display:flex;align-items:center;justify-content:center;font-size:48px;background-size:cover;background-position:center}
+.home-page .lx-role{position:absolute;left:10px;top:10px;padding:5px 11px;border-radius:999px;font-size:11px;font-weight:800;letter-spacing:.03em;background:rgba(255,255,255,.95);color:#15803d}
+.home-page .lx-role.agent{color:#2563eb}
+.home-page .lx-vid{position:absolute;right:10px;bottom:10px;padding:5px 10px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(15,23,42,.75);color:#fff}
+.home-page .lx-body{padding:14px 16px 16px}
+.home-page .lx-price{font-size:21px;font-weight:800;color:#0f172a}
+.home-page .lx-price small{font-size:12px;font-weight:600;color:#64748b}
+.home-page .lx-title{font-size:14.5px;font-weight:700;margin:4px 0 4px;color:#1e293b;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.home-page .lx-loc{font-size:12.5px;color:#64748b;margin-bottom:10px}
+.home-page .lx-chips{display:flex;flex-wrap:wrap;gap:6px}
+.home-page .lx-chip{font-size:11.5px;font-weight:700;padding:4px 10px;border-radius:999px;background:#eff6ff;color:#1d4ed8}
+.home-page .lx-skel{height:300px;border-radius:20px;background:linear-gradient(90deg,#eef2f7,#f8fafc,#eef2f7);background-size:200% 100%;animation:lxs 1.2s infinite}
+@keyframes lxs{to{background-position:-200% 0}}
+.home-page .lx-empty{grid-column:1/-1;text-align:center;padding:44px 20px;border-radius:20px;background:#f8fafc;border:1.5px dashed #cbd5e1;color:#475569}
+.home-page .lx-empty b{display:block;font-size:18px;color:#0f172a;margin-bottom:6px}
+.home-page .lx-more{display:inline-flex;margin-top:20px;font-weight:800;color:#2563eb;text-decoration:none}
+.home-page .lx-guide{display:block;text-decoration:none;color:inherit;padding:26px;border-radius:20px;background:#fff;border:1px solid rgba(15,23,42,.08);box-shadow:0 10px 30px -18px rgba(15,23,42,.35);transition:transform .2s}
+.home-page .lx-guide:hover{transform:translateY(-5px)}
+.home-page .lx-guide .g-ic{font-size:34px}
+.home-page .lx-guide .g-t{font-size:19px;font-weight:800;margin:10px 0 6px;color:#0f172a}
+.home-page .lx-guide .g-d{font-size:14px;color:#475569;line-height:1.6}
+.home-page .lx-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+@media(max-width:900px){.home-page .lx-grid{grid-template-columns:1fr 1fr}.home-page .lx-go{grid-column:1/-1}}
+@media(max-width:560px){.home-page .lx-grid{grid-template-columns:1fr}.home-page .lx-search{margin-left:12px;margin-right:12px;border-radius:18px}}
+`;
 
 export default function HomePage() {
   const router = useRouter();
 
   /* ── auth ── */
-  const [authUser, setAuthUser] = useState(undefined); // undefined = loading, null = signed out
-
+  const [authUser, setAuthUser] = useState(undefined);
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (user) => setAuthUser(user || null));
     return () => unsub();
   }, []);
+
+  /* ── toast ── */
+  const [toast, setToast] = useState(null);
+  const toastTimer = useRef(null);
+  function showToast(msg) {
+    setToast(msg);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3800);
+  }
 
   async function doLogout() {
     try {
@@ -99,37 +199,109 @@ export default function HomePage() {
     }
   }
 
-  /* ── live Firestore counts ── */
-  const [hsProps, setHsProps] = useState(null);
-  const [hsOwners, setHsOwners] = useState(null);
+  /* ── live data: counts + latest listings ── */
+  const [countRent, setCountRent] = useState(null);
+  const [countCom, setCountCom] = useState(null);
+  const [rentItems, setRentItems] = useState(null); // null = loading
+  const [comItems, setComItems] = useState(null);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const snap = await getCountFromServer(query(collection(db, "properties"), where("approved", "==", true)));
-        setHsProps(snap.data().count);
-      } catch {
-        setHsProps(null);
-      }
-    })();
-    (async () => {
-      try {
-        const snap = await getCountFromServer(query(collection(db, "users"), where("role", "==", "owner")));
-        setHsOwners(snap.data().count);
-      } catch {
-        setHsOwners(null);
-      }
-    })();
+    let cancelled = false;
+    getCountFromServer(query(collection(db, "properties"), where("approved", "==", true)))
+      .then((s) => !cancelled && setCountRent(s.data().count))
+      .catch(() => {});
+    getCountFromServer(query(collection(db, "commercialProperties"), where("approved", "==", true)))
+      .then((s) => !cancelled && setCountCom(s.data().count))
+      .catch(() => {});
+
+    getDocs(query(collection(db, "properties"), where("approved", "==", true), limit(60)))
+      .then((snap) => {
+        if (cancelled) return;
+        const rows = snap.docs.map((d) => mapResidential({ id: d.id, ...d.data() }));
+        rows.sort((a, b) => b.created - a.created);
+        setRentItems(rows);
+      })
+      .catch(() => !cancelled && setRentItems([]));
+    getDocs(query(collection(db, "commercialProperties"), where("approved", "==", true), limit(40)))
+      .then((snap) => {
+        if (cancelled) return;
+        const rows = snap.docs.map((d) => mapCommercial({ id: d.id, ...d.data() }));
+        rows.sort((a, b) => b.created - a.created);
+        setComItems(rows);
+      })
+      .catch(() => !cancelled && setComItems([]));
+    return () => { cancelled = true; };
   }, []);
 
-  /* ── hero slideshow (Ken Burns) ── */
+  /* ── search state (filters the live listings below) ── */
+  const [tab, setTab] = useState("rent");
+  const [fCity, setFCity] = useState("");
+  const [fQ, setFQ] = useState("");
+  const [fType, setFType] = useState("");
+  const [fBudget, setFBudget] = useState("");
+  const [fBhk, setFBhk] = useState("");
+  const listingsRef = useRef(null);
+
+  function switchTab(t) {
+    setTab(t);
+    setFType("");
+    setFBhk("");
+  }
+
+  const items = tab === "rent" ? rentItems : comItems;
+  const shown = useMemo(() => {
+    if (!items) return null;
+    const q = fQ.trim().toLowerCase();
+    return items.filter((p) => {
+      if (fCity && p.city !== fCity) return false;
+      if (fType && p.type !== fType) return false;
+      if (fBhk && p.bhk !== fBhk) return false;
+      if (fBudget && p.monthly > Number(fBudget)) return false;
+      if (q && !`${p.title} ${p.place} ${p.type}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [items, fCity, fQ, fType, fBhk, fBudget]);
+
+  const filtersActive = !!(fCity || fQ.trim() || fType || fBhk || fBudget);
+
+  function browseHref() {
+    const base = tab === "rent" ? "/properties" : "/commercial";
+    const p = new URLSearchParams();
+    if (fCity) p.set("city", fCity);
+    if (fQ.trim()) p.set("q", fQ.trim());
+    if (fType && tab === "rent") p.set("type", fType);
+    if (fBudget) p.set("budget", fBudget);
+    const s = p.toString();
+    return s ? `${base}?${s}` : base;
+  }
+
+  function onSearch(e) {
+    e?.preventDefault();
+    listingsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function pickCategory(c) {
+    setTab(c.tab);
+    setFType(c.type);
+    setFBhk("");
+    listingsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function pickCity(name) {
+    setFCity(name);
+    listingsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  function clearFilters() {
+    setFCity(""); setFQ(""); setFType(""); setFBudget(""); setFBhk("");
+  }
+
+  /* ── hero slideshow ── */
   const [heroIdx, setHeroIdx] = useState(0);
   useEffect(() => {
     const t = setInterval(() => setHeroIdx((i) => (i + 1) % HERO_IMAGES.length), 6000);
     return () => clearInterval(t);
   }, []);
 
-  /* ── scroll progress / navbar solid / how-spine draw / back-to-top ── */
+  /* ── scroll effects ── */
   const [scrollPct, setScrollPct] = useState(0);
   const [navSolid, setNavSolid] = useState(false);
   const [howDrawn, setHowDrawn] = useState(false);
@@ -149,7 +321,6 @@ export default function HomePage() {
     }
     window.addEventListener("scroll", onScroll);
     return () => window.removeEventListener("scroll", onScroll);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [howDrawn]);
 
   /* ── scroll reveal ── */
@@ -174,12 +345,16 @@ export default function HomePage() {
     return () => obs.disconnect();
   }, []);
 
-  /* ── custom cursor ── */
+  /* ── custom cursor (desktop only) ── */
   const dotRef = useRef(null);
   const ringRef = useRef(null);
   const pageRef = useRef(null);
+  const [pointerFine, setPointerFine] = useState(false);
   useEffect(() => {
-    if (!window.matchMedia("(pointer:fine)").matches) return;
+    setPointerFine(window.matchMedia("(pointer:fine)").matches);
+  }, []);
+  useEffect(() => {
+    if (!pointerFine) return;
     let mx = 0, my = 0, rx = 0, ry = 0, raf;
     const onMove = (e) => { mx = e.clientX; my = e.clientY; };
     window.addEventListener("mousemove", onMove);
@@ -191,73 +366,36 @@ export default function HomePage() {
       raf = requestAnimationFrame(tick);
     }
     tick();
-
-    const hoverSel = "a,button,.cat-card,.sc,.cc,.tc,.fc,.bc";
-    const onEnter = () => { pageRef.current?.classList.add("on-link"); dotRef.current?.classList.add("hover"); ringRef.current?.classList.add("hover"); };
-    const onLeave = () => { pageRef.current?.classList.remove("on-link"); dotRef.current?.classList.remove("hover"); ringRef.current?.classList.remove("hover"); };
-    const els = pageRef.current ? pageRef.current.querySelectorAll(hoverSel) : [];
-    els.forEach((el) => { el.addEventListener("mouseenter", onEnter); el.addEventListener("mouseleave", onLeave); });
-
     return () => {
       window.removeEventListener("mousemove", onMove);
       cancelAnimationFrame(raf);
-      els.forEach((el) => { el.removeEventListener("mouseenter", onEnter); el.removeEventListener("mouseleave", onLeave); });
     };
-  }, []);
-  const pointerFine = useMemo(() => typeof window !== "undefined" && window.matchMedia("(pointer:fine)").matches, []);
+  }, [pointerFine]);
 
-  /* ── toast ── */
-  const [toast, setToast] = useState(null);
-  const toastTimer = useRef(null);
-  function showToast(msg) {
-    setToast(msg);
-    clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 3800);
-  }
-
-  /* ── consent overlay ── */
+  /* ── consent ── */
   const [consentAccepted, setConsentAccepted] = useState(true);
   useEffect(() => {
-    if (!localStorage.getItem("sra_v5")) setConsentAccepted(false);
+    try {
+      if (!localStorage.getItem("sra_v5")) setConsentAccepted(false);
+    } catch {}
   }, []);
   function acceptConsent() {
     setConsentAccepted(true);
-    localStorage.setItem("sra_v5", "1");
+    try { localStorage.setItem("sra_v5", "1"); } catch {}
   }
 
-  /* ── mobile menu / chat panel / FAQ ── */
   const [mobOpen, setMobOpen] = useState(false);
   const [faqOpen, setFaqOpen] = useState(null);
 
-  /* ── newsletter ── */
-  const [nlEmail, setNlEmail] = useState("");
-  function subNL() {
-    if (!nlEmail.includes("@")) {
-      showToast("⚠️ Please enter a valid email address");
-      return;
-    }
-    setNlEmail("");
-    showToast("🎉 Subscribed! You'll receive daily property alerts.");
-  }
-
-  /* ── hero search (visual redesign — routes to /properties) ── */
-  const [heroLocation, setHeroLocation] = useState("");
-  const [heroType, setHeroType] = useState("");
-
-  const soon = () => showToast(SOON_MSG);
-
-  function scrollToTop() {
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  const fmt = (n) => (n === null ? "—" : n.toLocaleString("en-IN") + (n > 99 ? "+" : ""));
+  const fmt = (n) => (n === null ? "—" : n.toLocaleString("en-IN"));
+  const types = tab === "rent" ? RENT_TYPES : COM_TYPES;
 
   return (
     <div className="home-page" ref={pageRef}>
-      {/* SCROLL PROGRESS */}
+      <style>{STYLES}</style>
+
       <div className="progress-bar" style={{ width: `${scrollPct}%` }} />
 
-      {/* CUSTOM CURSOR */}
       {pointerFine && (
         <>
           <div className="cur-dot" ref={dotRef} />
@@ -265,22 +403,17 @@ export default function HomePage() {
         </>
       )}
 
-      {/* AMBIENT */}
       <div className="amb"><div className="orb o1" /><div className="orb o2" /><div className="orb o3" /></div>
       <div className="grid-bg" />
 
-      {/* TOAST */}
-      {toast && (
-        <div className="toast" role="status" aria-live="polite">{toast}</div>
-      )}
+      {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
 
       {/* MOBILE MENU */}
       <div className={`mob-menu ${mobOpen ? "open" : ""}`}>
-        <Link className="mob-link" href="/properties" onClick={() => setMobOpen(false)}>🏠 PG &amp; Hostels</Link>
-        <Link className="mob-link" href="/properties" onClick={() => setMobOpen(false)}>🏢 Flats &amp; Apartments</Link>
-        <Link className="mob-link" href="/properties" onClick={() => setMobOpen(false)}>🤝 Co-living Spaces</Link>
-        <Link className="mob-link" href="/commercial" onClick={() => setMobOpen(false)}>🏪 Commercial</Link>
-        <span className="mob-link svc" style={LOCKED} onClick={soon}>🔧 Home Services · Stay tuned</span>
+        <Link className="mob-link" href="/properties" onClick={() => setMobOpen(false)}>🏠 Homes for Rent</Link>
+        <Link className="mob-link" href="/commercial" onClick={() => setMobOpen(false)}>🏢 Commercial Spaces</Link>
+        <Link className="mob-link" href="/tenant-guide" onClick={() => setMobOpen(false)}>📘 Tenant Guide</Link>
+        <Link className="mob-link" href="/owner-guide" onClick={() => setMobOpen(false)}>📗 Owner Guide</Link>
         <hr style={{ border: "none", borderTop: "1px solid rgba(15,23,42,.08)", margin: "6px 0" }} />
         {!authUser ? (
           <div>
@@ -301,8 +434,8 @@ export default function HomePage() {
           <div className="con-box">
             <span className="con-ic">🏡</span>
             <div className="con-t">Welcome to Rentofer</div>
-            <div className="con-p">Before exploring verified properties across India, please accept our Privacy Policy and Terms of Service. We use cookies to personalise your rental search experience.</div>
-            <button className="con-btn" onClick={acceptConsent}>✓ Accept &amp; Explore Properties</button>
+            <div className="con-p">Before you start, please accept our Privacy Policy and Terms of Service. We use cookies to keep the site working and to remember your preferences.</div>
+            <button className="con-btn" onClick={acceptConsent}>✓ Accept &amp; Continue</button>
             <div className="con-note">By continuing you agree to our <Link href="/privacy">Privacy Policy</Link> &amp; <Link href="/terms">Terms of Service</Link></div>
           </div>
         </div>
@@ -315,33 +448,14 @@ export default function HomePage() {
           <div className="nav-wordmark">
             <div style={{ display: "flex", alignItems: "baseline", gap: 1 }}>
               <span className="nw-sr">Rentofer</span>
-              
             </div>
           </div>
         </Link>
 
         <div className="nav-links">
-          <div className="nav-dd">
-            <button className="nav-dd-btn">
-              Browse Rentals
-              <svg viewBox="0 0 10 6" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1 1L5 5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-            </button>
-            <div className="nav-dd-panel">
-              <Link className="dd-item" href="/properties"><span className="dd-item-ic">🏠</span>PG &amp; Hostels</Link>
-              <Link className="dd-item" href="/properties"><span className="dd-item-ic">🏡</span>Flats &amp; Apartments</Link>
-              <Link className="dd-item" href="/properties"><span className="dd-item-ic">🤝</span>Co-living Spaces</Link>
-              <Link className="dd-item" href="/properties"><span className="dd-item-ic">🏗️</span>Builder Floors</Link>
-              <div className="dd-sep" />
-              <Link className="dd-item" href="/commercial"><span className="dd-item-ic">🏪</span>Commercial</Link>
-            </div>
-          </div>
-
-          <div className="nav-dd">
-            <button className="nav-dd-btn" style={{ ...LOCKED, fontWeight: 700 }} onClick={soon}>
-              🔧 Services <span className="nav-badge">SOON</span>
-            </button>
-          </div>
-
+          <Link className="nav-a" href="/properties">Homes for Rent</Link>
+          <Link className="nav-a" href="/commercial">Commercial</Link>
+          <Link className="nav-a" href="/tenant-guide">Tenant Guide</Link>
           <Link className="nav-a" href="/post-property">List Property <span className="nav-badge">FREE</span></Link>
         </div>
 
@@ -354,7 +468,7 @@ export default function HomePage() {
           ) : (
             <>
               <div className="nav-user-pill">
-                <div className="nav-av" onClick={() => router.push("/profile")} title="My Dashboard" style={{ width: 28, height: 28, fontSize: 13, borderWidth: 1.5, cursor: "pointer" }}>
+                <div className="nav-av" onClick={() => router.push("/owner-dashboard")} title="My Dashboard" style={{ width: 28, height: 28, fontSize: 13, borderWidth: 1.5, cursor: "pointer" }}>
                   {(authUser.displayName || authUser.email || "U")[0].toUpperCase()}
                 </div>
                 <span>{authUser.displayName || (authUser.email ? authUser.email.split("@")[0] : "User")}</span>
@@ -382,47 +496,61 @@ export default function HomePage() {
         <div className="hero-bg" />
         <div className="hero-spark" />
 
-        <div className="h-eye"><span className="live-dot" />Zero Brokerage · Verified Listings · India</div>
+        <div className="h-eye"><span className="live-dot" />Free for tenants &amp; owners · Zero brokerage</div>
 
         <h1 className="h-title">Find Your<br /><em>Perfect Rental</em></h1>
         <div className="h-sub-serif">Homes that feel like home.</div>
 
-        <p className="h-desc">Discover verified PGs, hostels, flats &amp; co-living spaces across India — intelligently matched to your commute, budget and lifestyle. Zero brokerage, always.</p>
+        <p className="h-desc">Search flats, houses, PGs and commercial spaces. Every listing is reviewed before it goes live, and you contact the owner or agent directly.</p>
 
-        <div className="h-search">
-          <div className="h-search-inner">
-            <div className="h-search-field">
-              <span className="h-search-ic" aria-hidden="true">📍</span>
-              <input className="h-search-input" type="text" placeholder="City or locality" aria-label="City or locality" value={heroLocation} onChange={(e) => setHeroLocation(e.target.value)} />
-            </div>
-            <div className="h-search-divider" />
-            <div className="h-search-field">
-              <span className="h-search-ic" aria-hidden="true">🏠</span>
-              <input className="h-search-input" type="text" placeholder="PG, flat, co-living…" aria-label="Property type" value={heroType} onChange={(e) => setHeroType(e.target.value)} />
-            </div>
-            <Link className="h-search-btn" href="/properties"><span aria-hidden="true">🔍</span> Search</Link>
+        <form className="lx-search" onSubmit={onSearch}>
+          <div className="lx-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === "rent"} className={`lx-tab ${tab === "rent" ? "on" : ""}`} onClick={() => switchTab("rent")}>🏠 Rent a Home</button>
+            <button type="button" role="tab" aria-selected={tab === "commercial"} className={`lx-tab ${tab === "commercial" ? "on" : ""}`} onClick={() => switchTab("commercial")}>🏢 Commercial</button>
           </div>
-        </div>
+          <div className="lx-grid">
+            <label className="lx-f"><span aria-hidden="true">📍</span>
+              <input type="text" placeholder="Locality, area or landmark" aria-label="Locality" value={fQ} onChange={(e) => setFQ(e.target.value)} />
+            </label>
+            <label className="lx-f"><span aria-hidden="true">🏙️</span>
+              <select aria-label="City" value={fCity} onChange={(e) => setFCity(e.target.value)}>
+                <option value="">Any city</option>
+                {CITIES.map((c) => <option key={c.name}>{c.name}</option>)}
+              </select>
+            </label>
+            <label className="lx-f"><span aria-hidden="true">🏷️</span>
+              <select aria-label="Property type" value={fType} onChange={(e) => setFType(e.target.value)}>
+                <option value="">Any type</option>
+                {types.map((t) => <option key={t}>{t}</option>)}
+              </select>
+            </label>
+            <label className="lx-f"><span aria-hidden="true">💰</span>
+              <select aria-label="Budget" value={fBudget} onChange={(e) => setFBudget(e.target.value)}>
+                <option value="">Any budget</option>
+                {BUDGETS.map((b) => <option key={b.v} value={b.v}>{b.l}</option>)}
+              </select>
+            </label>
+            <button type="submit" className="lx-go">🔍 Search</button>
+          </div>
+        </form>
 
         <div className="hero-ctas">
-          <Link className="h-btn-main" href="/properties">🏠 Browse Rentals</Link>
-          <button className="h-btn-sec" style={LOCKED} onClick={soon}>🔧 Services · Stay tuned</button>
+          <Link className="h-btn-main" href="/properties">🏠 Browse All Rentals</Link>
+          <Link className="h-btn-sec" href="/commercial">🏢 Commercial Spaces</Link>
           <Link className="h-btn-sec" href="/post-property">✦ List Property Free</Link>
         </div>
 
         <div className="trust-float">
-          <div className="tf-card"><span className="tf-ic">✅</span> KYC Verified Owners</div>
           <div className="tf-card"><span className="tf-ic">⚡</span> Zero Brokerage</div>
-          <div className="tf-card"><span className="tf-ic">🏠</span> Handpicked Homes</div>
-          <div className="tf-card"><span className="tf-ic">🔒</span> Secure Platform</div>
-          <div className="tf-card"><span className="tf-ic">📞</span> Direct Connect</div>
+          <div className="tf-card"><span className="tf-ic">🛡️</span> Reviewed Listings</div>
+          <div className="tf-card"><span className="tf-ic">🔑</span> Owner / Agent Labels</div>
+          <div className="tf-card"><span className="tf-ic">📞</span> Direct Contact</div>
         </div>
 
         <div className="h-stats">
           <div className="stats-inner">
-            <div className="hst"><div className="hst-v">{fmt(hsProps)}</div><div className="hst-l">Live Properties</div></div>
-            <div className="hst"><div className="hst-v">{fmt(hsOwners)}</div><div className="hst-l">Verified Owners</div></div>
-            <div className="hst"><div className="hst-v">15+</div><div className="hst-l">Cities Covered</div></div>
+            <div className="hst"><div className="hst-v">{fmt(countRent)}</div><div className="hst-l">Homes Listed</div></div>
+            <div className="hst"><div className="hst-v">{fmt(countCom)}</div><div className="hst-l">Commercial Spaces</div></div>
             <div className="hst"><div className="hst-v">₹0</div><div className="hst-l">Brokerage Fee</div></div>
           </div>
         </div>
@@ -439,43 +567,83 @@ export default function HomePage() {
         </div>
       </div>
 
+      {/* LIVE LISTINGS */}
+      <section className="lx-sec" id="listings" ref={listingsRef} style={{ scrollMarginTop: 80 }}>
+        <div className="wrap">
+          <div className="lx-head">
+            <div>
+              <div className="eyebrow">{filtersActive ? "Your Search" : "Just Added"}</div>
+              <h2 className="sh2" style={{ marginBottom: 0 }}>
+                {filtersActive ? <>Matching <em>Listings</em></> : <>Latest <em>{tab === "rent" ? "Homes" : "Commercial Spaces"}</em></>}
+              </h2>
+            </div>
+            {filtersActive && (
+              <button type="button" className="nb nb-gh" onClick={clearFilters} style={{ cursor: "pointer" }}>✕ Clear filters</button>
+            )}
+          </div>
+
+          {tab === "rent" && (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
+              {BHKS.map((b) => (
+                <button type="button" key={b} className={`lx-tab ${fBhk === b ? "on" : ""}`} onClick={() => setFBhk(fBhk === b ? "" : b)}>{b}</button>
+              ))}
+            </div>
+          )}
+
+          <div className="lx-cards">
+            {shown === null && [0, 1, 2, 3].map((i) => <div className="lx-skel" key={i} />)}
+
+            {shown && shown.length === 0 && (
+              <div className="lx-empty">
+                <b>{filtersActive ? "No listings match these filters yet" : "No listings here yet"}</b>
+                {filtersActive ? "Try a different city, budget or type." : "Be the first to list one — it takes a few minutes and it's free."}
+                <div style={{ marginTop: 14 }}>
+                  {filtersActive ? (
+                    <button type="button" className="nb nb-gh" onClick={clearFilters} style={{ cursor: "pointer" }}>Clear filters</button>
+                  ) : (
+                    <Link className="nb nb-gold" href={tab === "rent" ? "/post-property" : "/post-commercial"} style={{ textDecoration: "none" }}>+ List a Property</Link>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {shown && shown.slice(0, 9).map((p) => (
+              <Link className="lx-card" href={p.href} key={p.kind + p.id}>
+                <div className="lx-img" style={p.img ? { backgroundImage: `url('${p.img}')` } : undefined}>
+                  {!p.img && (p.kind === "rent" ? "🏠" : "🏢")}
+                  <span className={`lx-role ${p.role === "Agent" ? "agent" : ""}`}>{p.role === "Agent" ? "🤝 Agent" : "🔑 Owner"}</span>
+                  {p.hasVideo && <span className="lx-vid">▶ Video</span>}
+                </div>
+                <div className="lx-body">
+                  <div className="lx-price">{inr(p.price)} <small>/ {p.per}</small></div>
+                  <div className="lx-title">{p.title}</div>
+                  <div className="lx-loc">📍 {p.place || "—"}</div>
+                  <div className="lx-chips">{p.chips.map((c) => <span className="lx-chip" key={c}>{c}</span>)}</div>
+                </div>
+              </Link>
+            ))}
+          </div>
+
+          {shown && shown.length > 0 && (
+            <Link className="lx-more" href={browseHref()}>
+              {shown.length > 9 ? `See all ${shown.length} matching listings →` : "Open the full search page →"}
+            </Link>
+          )}
+        </div>
+      </section>
+
       {/* CATEGORIES */}
       <section className="cats-sec">
         <div className="wrap">
           <div className="rv" ref={addRevRef}>
             <div className="eyebrow">Explore By Type</div>
-            <h2 className="sh2">Every Rental,<br /><em>One Platform</em></h2>
+            <h2 className="sh2">Every Kind of Space,<br /><em>One Place</em></h2>
           </div>
           <div className="cat-grid rv d1" ref={addRevRef}>
             {CATEGORIES.map((c) => (
-              <Link className="cat-card" href={c.href} style={{ "--cg": c.cg }} key={c.name}>
-                <span className="cat-ic">{c.icon}</span><div className="cat-nm">{c.name}</div><div className="cat-ct">Browse listings</div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* HOME SERVICES */}
-      <section className="svc-sec" id="services">
-        <div className="wrap">
-          <div className="svc-header-row rv" ref={addRevRef}>
-            <div>
-              <div className="eyebrow">Home Services</div>
-              <h2 className="sh2">Everything Your Home<br /><em>Needs, On Demand</em></h2>
-              <p className="sp">Verified, background-checked professionals for all your home maintenance needs — book in minutes, get it done today.</p>
-            </div>
-            <span className="svc-cta-link" style={LOCKED} onClick={soon}>🔒 Stay tuned</span>
-          </div>
-          <div className="svc-grid-6 rv d1" ref={addRevRef}>
-            {SERVICES.map((s) => (
-              <div className="sc" style={{ "--scc": s.c1, "--scc2": s.c2, cursor: "not-allowed", position: "relative" }} key={s.name} onClick={soon} role="button" aria-disabled="true">
-                <span className="sc-icon" style={{ filter: "grayscale(.6)" }}>{s.icon}</span>
-                <div className="sc-name">{s.name}</div>
-                <div className="sc-desc">{s.desc}</div>
-                <div className="sc-meta"><span className="sc-tag">🔒 Stay tuned</span></div>
-                <button className="sc-btn" disabled style={{ cursor: "not-allowed", opacity: 0.6 }}>Coming Soon</button>
-              </div>
+              <a className="cat-card" href="#listings" onClick={(e) => { e.preventDefault(); pickCategory(c); }} style={{ "--cg": c.cg }} key={c.name}>
+                <span className="cat-ic">{c.icon}</span><div className="cat-nm">{c.name}</div><div className="cat-ct">See listings</div>
+              </a>
             ))}
           </div>
         </div>
@@ -487,68 +655,62 @@ export default function HomePage() {
         <div className="wrap">
           <div className="rv" style={{ textAlign: "center" }} ref={addRevRef}>
             <div className="eyebrow" style={{ justifyContent: "center" }}>The Process</div>
-            <h2 className="sh2" style={{ textAlign: "center" }}>Your Home in<br /><em>Four Simple Steps</em></h2>
+            <h2 className="sh2" style={{ textAlign: "center" }}>Your Home in<br /><em>Three Simple Steps</em></h2>
           </div>
           <div className="how-grid rv d1" ref={addRevRef}>
             <div className="how-step">
               <div className="how-n">01</div>
               <div className="how-ib">🔍</div>
-              <div className="how-t">Search &amp; Filter</div>
-              <div className="how-d">Enter your locality, budget and property type. We show you the most relevant verified listings for your commute and lifestyle.</div>
+              <div className="how-t">Search &amp; Compare</div>
+              <div className="how-d">Pick a city, budget and type. Look through photos and videos, and see clearly whether a listing is from an owner or an agent.</div>
             </div>
             <div className="how-step">
               <div className="how-n">02</div>
               <div className="how-ib">📞</div>
-              <div className="how-t">Connect Directly</div>
-              <div className="how-d">Contact KYC-verified landlords directly — no middlemen, no brokers, no hidden commissions. Completely transparent pricing, always.</div>
+              <div className="how-t">Contact Directly</div>
+              <div className="how-d">Message the owner or agent on WhatsApp, or call them. There is no middleman fee on Rentofer.</div>
             </div>
             <div className="how-step">
               <div className="how-n">03</div>
-              <div className="how-ib">📅</div>
-              <div className="how-t">Visit &amp; Verify</div>
-              <div className="how-d">Schedule a property visit at your convenience. View verified photos and 360° tours before making any commitment whatsoever.</div>
-            </div>
-            <div className="how-step">
-              <div className="how-n">04</div>
               <div className="how-ib">🏡</div>
-              <div className="how-t">Move In!</div>
-              <div className="how-d">Sign your rental agreement digitally, pay the deposit securely, and move into your perfect new home. It&apos;s that simple.</div>
+              <div className="how-t">Visit &amp; Decide</div>
+              <div className="how-d">See the property in person, check the documents, and get the rental agreement in writing before you pay any deposit.</div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* FEATURES */}
+      {/* WHY */}
       <section className="feat-sec">
         <div className="wrap">
           <div className="rv" ref={addRevRef}>
-            <div className="eyebrow">Why Choose Us</div>
-            <h2 className="sh2">Built Different,<br /><em>For Real Renters</em></h2>
+            <div className="eyebrow">Why Rentofer</div>
+            <h2 className="sh2">Simple, Honest,<br /><em>Built For Renters</em></h2>
           </div>
           <div className="feat-grid rv d1" ref={addRevRef}>
             <div className="fc" style={{ "--fcc": "var(--gold)", "--fcb": "var(--gold-b)", "--fcbg": "rgba(37,99,235,.025)" }}>
-              <div className="fc-ic">🎯</div>
-              <div className="fc-t">Matched To You</div>
-              <div className="fc-d">Filter by commute, budget and lifestyle to find properties you&apos;ll love — not just a long list of keyword matches.</div>
+              <div className="fc-ic">🛡️</div>
+              <div className="fc-t">Reviewed Before Going Live</div>
+              <div className="fc-d">Our team looks at every listing before it appears on the site, so incomplete or suspicious posts are held back.</div>
             </div>
             <div className="fc" style={{ "--fcc": "var(--teal)", "--fcb": "var(--teal-b)", "--fcbg": "rgba(16,185,129,.025)" }}>
-              <div className="fc-ic">✅</div>
-              <div className="fc-t">100% Verified</div>
-              <div className="fc-d">Every property is physically verified by our ground team before going live. Real photos, accurate pricing, valid KYC documents — guaranteed every time.</div>
+              <div className="fc-ic">🔑</div>
+              <div className="fc-t">Owner or Agent — Clearly Shown</div>
+              <div className="fc-d">Every listing says who posted it, so you always know whether you are speaking to the owner or to an agent.</div>
             </div>
             <div className="fc wide" style={{ "--fcc": "var(--gold)", "--fcb": "var(--gold-b)", "--fcbg": "rgba(37,99,235,.02)" }}>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 36 }}>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 36 }}>
                 <div>
                   <div className="fc-ic">⚡</div>
                   <div className="fc-t">Zero Brokerage</div>
-                  <div className="fc-d">We connect tenants and landlords directly — no broker fees, commissions or hidden charges. What you see is what you pay, every single time.</div>
-                  <div className="fc-ns"><div><div className="fn-v">₹0</div><div className="fn-l">Brokerage fee</div></div></div>
+                  <div className="fc-d">Rentofer is free for tenants and owners. We do not take any commission on rent or deposits.</div>
+                  <div className="fc-ns"><div><div className="fn-v">₹0</div><div className="fn-l">Platform fee</div></div></div>
                 </div>
                 <div>
-                  <div className="fc-ic">🔒</div>
-                  <div className="fc-t">Secure Platform</div>
-                  <div className="fc-d">KYC-verified landlords, end-to-end encrypted communications, secure payments and 24/7 dispute resolution — keeping every transaction safe.</div>
-                  <div className="fc-ns"><div><div className="fn-v">256-bit</div><div className="fn-l">Encryption</div></div><div><div className="fn-v">24/7</div><div className="fn-l">Support</div></div></div>
+                  <div className="fc-ic">🎥</div>
+                  <div className="fc-t">Photos &amp; Videos</div>
+                  <div className="fc-d">Listings can carry up to 20 photos and several videos, so you can see the home properly before you visit.</div>
+                  <div className="fc-ns"><div><div className="fn-v">20</div><div className="fn-l">Photos per listing</div></div></div>
                 </div>
               </div>
             </div>
@@ -560,36 +722,14 @@ export default function HomePage() {
       <section className="city-sec">
         <div className="wrap">
           <div className="rv" ref={addRevRef}>
-            <div className="eyebrow">Coverage</div>
-            <h2 className="sh2">Pan-India <em>Presence</em></h2>
+            <div className="eyebrow">Browse By City</div>
+            <h2 className="sh2">Start With Your <em>City</em></h2>
           </div>
           <div className="city-grid rv d1" ref={addRevRef}>
             {CITIES.map((c) => (
-              <Link className="cc" href={c.href} key={c.name}>
+              <a className="cc" href="#listings" onClick={(e) => { e.preventDefault(); pickCity(c.name); }} key={c.name}>
                 <span className="cc-flag">{c.flag}</span><div className="cc-nm">{c.name}</div><div className="cc-ct">Explore →</div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* TESTIMONIALS */}
-      <section className="tst-sec">
-        <div className="wrap">
-          <div className="rv" style={{ textAlign: "center" }} ref={addRevRef}>
-            <div className="eyebrow" style={{ justifyContent: "center" }}>Tenant Stories</div>
-            <h2 className="sh2" style={{ textAlign: "center" }}>What Our <em>Residents Say</em></h2>
-          </div>
-          <div className="tst-grid rv d1" ref={addRevRef}>
-            {TESTIMONIALS.map((t) => (
-              <div className="tc" key={t.name}>
-                <div className="tc-st">★★★★★</div>
-                <div className="tc-q">{t.quote}</div>
-                <div className="tc-au">
-                  <div className="tc-av" style={t.avatarBg ? { background: t.avatarBg } : undefined}>{t.avatar}</div>
-                  <div><div className="tc-nm">{t.name}</div><div className="tc-rl">{t.role}</div></div>
-                </div>
-              </div>
+              </a>
             ))}
           </div>
         </div>
@@ -600,44 +740,59 @@ export default function HomePage() {
         <div className="wrap">
           <div className="own-inner rv" ref={addRevRef}>
             <div>
-              <div className="eyebrow" style={{ marginBottom: 16 }}>For Property Owners</div>
+              <div className="eyebrow" style={{ marginBottom: 16 }}>For Owners &amp; Agents</div>
               <h2 className="own-h2">List Your Property,<br />Reach <em>Genuine</em> Tenants</h2>
-              <p className="own-p">Join India&apos;s fastest-growing rental platform. Receive verified tenant inquiries, manage bookings, track performance, and grow your rental income — all from one powerful dashboard.</p>
+              <p className="own-p">Post your home or commercial space in a few minutes. Tenants contact you straight on WhatsApp or phone — no commission, no middleman.</p>
               <div className="own-perks">
-                <div className="perk"><div className="perk-dot">✅</div>Free listing — no upfront costs, ever</div>
-                <div className="perk"><div className="perk-dot">🔐</div>KYC verification builds instant tenant trust</div>
-                <div className="perk"><div className="perk-dot">📊</div>Real-time analytics with booking insights</div>
-                <div className="perk"><div className="perk-dot">📞</div>Direct tenant connections, zero broker cuts</div>
-                <div className="perk"><div className="perk-dot">⚡</div>Go live in under 30 minutes</div>
+                <div className="perk"><div className="perk-dot">✅</div>Free listing — no upfront cost</div>
+                <div className="perk"><div className="perk-dot">📸</div>Up to 20 photos and videos per listing</div>
+                <div className="perk"><div className="perk-dot">🔑</div>Post as an owner or as an agent</div>
+                <div className="perk"><div className="perk-dot">📊</div>Dashboard to edit details and change your cover photo</div>
+                <div className="perk"><div className="perk-dot">📞</div>Direct tenant contact</div>
               </div>
               <div className="own-ctas">
-                <Link className="cta-main" href="/post-property">🏠 List Your Property Free</Link>
-                <Link className="cta-sec" href="/profile">📋 Owner Dashboard</Link>
+                <Link className="cta-main" href="/post-property">🏠 List a Home Free</Link>
+                <Link className="cta-sec" href="/post-commercial">🏢 List a Commercial Space</Link>
               </div>
             </div>
             <div className="mock">
               <div className="mock-bar">
                 <div className="md md1" /><div className="md md2" /><div className="md md3" />
-                <div className="mock-url">smartrentai.in/dashboard</div>
+                <div className="mock-url">rentofer.com/post-property</div>
               </div>
               <div className="mock-body">
                 <div className="mock-stats">
-                  <div className="ms"><div className="msv" style={{ color: "var(--gold)" }}>—</div><div className="msl">Inquiries</div></div>
-                  <div className="ms"><div className="msv" style={{ color: "var(--teal)" }}>—</div><div className="msl">Bookings</div></div>
-                  <div className="ms"><div className="msv" style={{ color: "var(--gold-lt)" }}>—</div><div className="msl">Revenue</div></div>
-                </div>
-                <div className="mock-chart">
-                  {[32, 48, 38, 65, 78, 58, 85, 68, 92, 72, 88, 95].map((h, i) => (
-                    <div className="mbar-b" style={{ height: `${h}%` }} key={i} />
-                  ))}
+                  <div className="ms"><div className="msv" style={{ color: "var(--gold)" }}>3</div><div className="msl">Easy steps</div></div>
+                  <div className="ms"><div className="msv" style={{ color: "var(--teal)" }}>₹0</div><div className="msl">To list</div></div>
+                  <div className="ms"><div className="msv" style={{ color: "var(--gold-lt)" }}>20</div><div className="msl">Photos</div></div>
                 </div>
                 <div>
-                  <div className="mrow"><div className="mrn">Your listing</div><span className="mrs mrs-new">Live</span><div className="mrt">now</div></div>
-                  <div className="mrow"><div className="mrn">Inquiries</div><span className="mrs mrs-ok">Pending</span><div className="mrt">—</div></div>
-                  <div className="mrow"><div className="mrn">Visits</div><span className="mrs mrs-ok">Schedule</span><div className="mrt">—</div></div>
+                  <div className="mrow"><div className="mrn">1 · Basic details</div><span className="mrs mrs-new">Start</span><div className="mrt" /></div>
+                  <div className="mrow"><div className="mrn">2 · Amenities &amp; contact</div><span className="mrs mrs-ok">Next</span><div className="mrt" /></div>
+                  <div className="mrow"><div className="mrn">3 · Photos, videos &amp; review</div><span className="mrs mrs-ok">Submit</span><div className="mrt" /></div>
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* GUIDES */}
+      <section className="lx-sec" style={{ paddingBottom: 60 }}>
+        <div className="wrap">
+          <div className="rv" ref={addRevRef}>
+            <div className="eyebrow">Guides</div>
+            <h2 className="sh2">Rent <em>Smarter</em></h2>
+          </div>
+          <div className="lx-guides rv d1" ref={addRevRef}>
+            <Link className="lx-guide" href="/tenant-guide">
+              <div className="g-ic">📘</div><div className="g-t">Tenant Guide</div>
+              <div className="g-d">What to check before you rent, how deposits and agreements work, and how to budget for your move.</div>
+            </Link>
+            <Link className="lx-guide" href="/owner-guide">
+              <div className="g-ic">📗</div><div className="g-t">Owner Guide</div>
+              <div className="g-d">How to write a good listing, take better photos and find the right tenant.</div>
+            </Link>
           </div>
         </div>
       </section>
@@ -664,81 +819,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* BLOG */}
-      <section className="blog-sec">
-        <div className="wrap">
-          <div className="svc-header-row rv" ref={addRevRef}>
-            <div>
-              <div className="eyebrow">Renter&apos;s Journal</div>
-              <h2 className="sh2">Latest From <em>Our Blog</em></h2>
-            </div>
-            <Link className="svc-cta-link" href="/blog">View all posts →</Link>
-          </div>
-          <div className="blog-grid rv d1" ref={addRevRef}>
-            {BLOG_POSTS.map((b) => (
-              <Link className="bc" href="/blog" key={b.title}>
-                <div className="bc-img skel" style={{ backgroundImage: `url('${b.img}')` }}>
-                  <span className="bc-tag">{b.tag}</span>
-                </div>
-                <div className="bc-body">
-                  <div className="bc-meta">{b.meta}</div>
-                  <div className="bc-title">{b.title}</div>
-                  <div className="bc-desc">{b.desc}</div>
-                </div>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* MOBILE APP PROMO */}
-      <section className="app-sec">
-        <div className="wrap app-inner">
-          <div className="rv" ref={addRevRef}>
-            <div className="eyebrow app-eyebrow">Coming To Mobile</div>
-            <h2 className="app-h2">Take Your Rental<br />Search <em>Everywhere</em></h2>
-            <p className="app-p">Search, shortlist and chat with verified owners on the go. The SmartRent app brings the same zero-brokerage experience to your pocket.</p>
-            <div className="app-badges">
-              <a className="app-badge" href="#" onClick={(e) => { e.preventDefault(); showToast("📱 App launching soon — join the waitlist!"); }}>
-                <span className="app-badge-ic">🍎</span>
-                <span className="app-badge-txt"><div className="app-badge-s">Coming soon on the</div><div className="app-badge-b">App Store</div></span>
-              </a>
-              <a className="app-badge" href="#" onClick={(e) => { e.preventDefault(); showToast("📱 App launching soon — join the waitlist!"); }}>
-                <span className="app-badge-ic">▶️</span>
-                <span className="app-badge-txt"><div className="app-badge-s">Coming soon on</div><div className="app-badge-b">Google Play</div></span>
-              </a>
-            </div>
-          </div>
-          <div className="rv d1 app-visual" ref={addRevRef}>
-            <div className="app-phone">
-              <div className="app-phone-screen">
-                <div className="app-phone-logo">💎</div>
-                <div className="app-phone-txt">SmartRent<br /><span style={{ fontWeight: 400, fontSize: 11, opacity: 0.85 }}>Rentals</span></div>
-              </div>
-            </div>
-            <div className="app-float-card c1"><span className="afc-ic">✅</span><span><div className="afc-txt-t">Verified PG</div><div className="afc-txt-s">Kondapur, Hyderabad</div></span></div>
-            <div className="app-float-card c2"><span className="afc-ic">📞</span><span><div className="afc-txt-t">Direct owner contact</div><div className="afc-txt-s">Zero brokerage</div></span></div>
-          </div>
-        </div>
-      </section>
-
-      {/* NEWSLETTER */}
-      <section className="nl-sec">
-        <div className="wrap">
-          <div className="nl-inner rv" ref={addRevRef}>
-            <div>
-              <div className="eyebrow">Stay Updated</div>
-              <div className="nl-t">New Listings in Your Inbox</div>
-              <div className="nl-s">Daily alerts for verified properties matching your criteria. Unsubscribe any time.</div>
-            </div>
-            <div className="nl-form">
-              <input className="nl-in" type="email" placeholder="your@email.com" aria-label="Email address" value={nlEmail} onChange={(e) => setNlEmail(e.target.value)} />
-              <button className="nl-btn" onClick={subNL}>🔔 Subscribe Free</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* FOOTER */}
       <footer>
         <div className="wrap">
@@ -746,49 +826,34 @@ export default function HomePage() {
             <div>
               <div style={{ display: "flex", alignItems: "center", gap: 11, marginBottom: 16 }}>
                 <div className="nav-gem" style={{ width: 30, height: 30, fontSize: 14 }}>💎</div>
-                <div style={{ display: "flex", alignItems: "baseline", gap: 1 }}><span className="nw-sr" style={{ fontSize: 17, color: "#fff" }}>SmartRent</span></div>
+                <div style={{ display: "flex", alignItems: "baseline", gap: 1 }}><span className="nw-sr" style={{ fontSize: 17, color: "#fff" }}>Rentofer</span></div>
               </div>
-              <p className="fb-desc">India&apos;s trusted rental platform for PGs, hostels, flats &amp; co-living — zero brokerage, fully verified.</p>
-              <div className="socials">
-                <a className="soc" href="#" title="Twitter">𝕏</a>
-                <a className="soc" href="#" title="Instagram">📸</a>
-                <a className="soc" href="#" title="LinkedIn">in</a>
-                <a className="soc" href="#" title="YouTube">▶</a>
-              </div>
+              <p className="fb-desc">Free rental listings for homes, PGs and commercial spaces. Zero brokerage, direct contact with owners and agents.</p>
             </div>
             <div>
               <div className="ffc-t">For Tenants</div>
-              <Link className="fl" href="/properties">→ Browse PG &amp; Hostels</Link>
-              <Link className="fl" href="/properties">→ Flat Search</Link>
-              <Link className="fl" href="/properties">→ Co-living Spaces</Link>
+              <Link className="fl" href="/properties">→ Homes for Rent</Link>
+              <Link className="fl" href="/commercial">→ Commercial Spaces</Link>
               <Link className="fl" href="/tenant-guide">→ Tenant Guide</Link>
-              <Link className="fl" href="/calculator">→ Rent Calculator</Link>
             </div>
             <div>
-              <div className="ffc-t">Home Services</div>
-              <span className="fl" style={LOCKED} onClick={soon}>→ Plumber · Stay tuned</span>
-              <span className="fl" style={LOCKED} onClick={soon}>→ Electrician · Stay tuned</span>
-              <span className="fl" style={LOCKED} onClick={soon}>→ Carpenter · Stay tuned</span>
-              <span className="fl" style={LOCKED} onClick={soon}>→ Painter · Stay tuned</span>
-              <span className="fl" style={LOCKED} onClick={soon}>→ Movers &amp; Packers · Stay tuned</span>
-              <span className="fl" style={LOCKED} onClick={soon}>→ Home Cleaner · Stay tuned</span>
+              <div className="ffc-t">For Owners &amp; Agents</div>
+              <Link className="fl" href="/post-property">→ List a Home</Link>
+              <Link className="fl" href="/post-commercial">→ List a Commercial Space</Link>
+              <Link className="fl" href="/owner-guide">→ Owner Guide</Link>
+              <Link className="fl" href="/owner-dashboard">→ My Dashboard</Link>
             </div>
             <div>
               <div className="ffc-t">Company</div>
-              <Link className="fl" href="/about-us">→ About Us</Link>
-              <Link className="fl" href="/post-property">→ List Property Free</Link>
-              <Link className="fl" href="/profile">→ Owner Dashboard</Link>
               <Link className="fl" href="/privacy">→ Privacy Policy</Link>
-              <Link className="fl" href="/contact">→ Contact Us</Link>
+              <Link className="fl" href="/terms">→ Terms of Service</Link>
+              <Link className="fl" href="/login">→ Sign In</Link>
             </div>
           </div>
           <div className="foot-bot">
             <div className="foot-copy">
-              © 2025–2026 SmartRent. All rights reserved. Built with ❤️ in India.<br />
+              © 2026 Rentofer. All rights reserved.<br />
               <Link href="/privacy">Privacy Policy</Link> · <Link href="/terms">Terms of Service</Link>
-            </div>
-            <div className="foot-badges">
-              <span className="fbdg">GDPR READY</span><span className="fbdg">IT ACT 2000</span><span className="fbdg">DPDP 2023</span><span className="fbdg">SSL SECURED</span>
             </div>
           </div>
         </div>
@@ -796,8 +861,7 @@ export default function HomePage() {
 
       <Link className="fab" href="/post-property"><span>➕</span><span className="fab-lbl">List Property</span></Link>
 
-      <button className={`bt-top ${showBackTop ? "show" : ""}`} onClick={scrollToTop} aria-label="Back to top">↑</button>
-
+      <button className={`bt-top ${showBackTop ? "show" : ""}`} onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Back to top">↑</button>
     </div>
   );
 }
