@@ -166,7 +166,68 @@ const STYLES = `
 .home-page .lx-guide .g-ic{font-size:34px}
 .home-page .lx-guide .g-t{font-size:19px;font-weight:800;margin:10px 0 6px;color:#0f172a}
 .home-page .lx-guide .g-d{font-size:14px;color:#475569;line-height:1.6}
+.home-page .lx-bhk .lx-tab{padding:8px 14px}
 .home-page .lx-guides{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+
+/* ===== mobile & tablet fit (added) ===== */
+.home-page{max-width:100vw;overflow-x:clip}
+.home-page img,.home-page svg{max-width:100%}
+.home-page .lx-cards>*{min-width:0}
+.home-page .lx-title,.home-page .lx-loc{overflow-wrap:anywhere}
+@media(max-width:1100px){
+  .home-page .nav-links{display:none!important}
+  .home-page .mob-btn{display:flex!important}
+  .home-page .mob-menu{max-height:calc(100vh - 66px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+  .home-page .cur-dot,.home-page .cur-ring{display:none!important}
+}
+@media(max-width:900px){
+  .home-page .hero{height:auto!important;min-height:0!important;overflow:hidden;padding:96px 16px 0!important;display:block!important}
+  .home-page .h-title{font-size:clamp(34px,10vw,56px)!important;line-height:1.08!important}
+  .home-page .h-sub-serif{font-size:clamp(16px,4.6vw,22px)!important}
+  .home-page .h-desc{font-size:14px!important;max-width:100%!important;padding:0 2px}
+  .home-page .hero-ctas{flex-wrap:wrap!important;gap:10px!important;justify-content:center;margin-top:18px}
+  .home-page .hero-ctas>*{flex:1 1 100%;text-align:center;justify-content:center}
+  .home-page .trust-float{position:static!important;display:grid!important;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 0!important;transform:none!important;width:100%}
+  .home-page .tf-card{position:static!important;transform:none!important;animation:none!important;width:auto!important;font-size:12px}
+  .home-page .h-stats{position:static!important;transform:none!important;margin:18px -16px 0!important;width:auto!important}
+  .home-page .stats-inner{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px!important;padding:14px 10px!important}
+  .home-page .hst{padding:4px!important;min-width:0}
+  .home-page .hst-v{font-size:clamp(20px,6vw,28px)!important}
+  .home-page .hst-l{font-size:10.5px!important}
+  .home-page .h-fade{display:none}
+  .home-page .wrap{padding-left:16px!important;padding-right:16px!important}
+  .home-page .how-spine{display:none!important}
+  .home-page .how-grid,.home-page .feat-grid,.home-page .own-inner{grid-template-columns:1fr!important}
+  .home-page .fc.wide{grid-column:auto!important}
+  .home-page .own-inner{padding:26px 18px!important;gap:28px!important}
+  .home-page .own-ctas{flex-direction:column}
+  .home-page .own-ctas>*{text-align:center;justify-content:center}
+  .home-page .cat-grid{grid-template-columns:1fr 1fr!important;gap:10px!important}
+  .home-page .city-grid{grid-template-columns:1fr 1fr 1fr!important;gap:10px!important}
+  .home-page .fg{grid-template-columns:1fr 1fr!important;gap:26px!important}
+  .home-page .foot-bot{flex-direction:column;text-align:center;gap:10px}
+  .home-page .mock{max-width:100%;overflow:hidden}
+  .home-page .lx-sec{padding:44px 0 12px}
+  .home-page .sh2{font-size:clamp(26px,7.4vw,38px)!important}
+}
+@media(max-width:560px){
+  .home-page .nav{padding:0 14px!important}
+  .home-page .nav-right .nb{padding:8px 10px!important;font-size:12px!important}
+  .home-page .nav-right .nb-gh{display:none!important}
+  .home-page .nav-user-pill span{display:none}
+  .home-page .lx-search{margin:20px 0 0!important;padding:12px!important}
+  .home-page .lx-tabs{margin-left:0;overflow-x:auto;scrollbar-width:none}
+  .home-page .lx-tab{white-space:nowrap;flex:0 0 auto}
+  .home-page .lx-cards{grid-template-columns:1fr!important}
+  .home-page .city-grid{grid-template-columns:1fr 1fr!important}
+  .home-page .fg{grid-template-columns:1fr!important}
+  .home-page .faq-q{font-size:14.5px!important;padding:16px 14px!important;text-align:left}
+  .home-page .fab{right:14px!important;bottom:14px!important}
+  .home-page .fab-lbl{display:none}
+  .home-page .bt-top{right:14px!important;bottom:76px!important}
+  .home-page .con-box{width:calc(100vw - 28px)!important;max-width:420px;padding:24px 18px!important}
+  .home-page .mi{padding:0 16px}
+}
 @media(max-width:900px){.home-page .lx-grid{grid-template-columns:1fr 1fr}.home-page .lx-go{grid-column:1/-1}}
 @media(max-width:560px){.home-page .lx-grid{grid-template-columns:1fr}.home-page .lx-search{margin-left:12px;margin-right:12px;border-radius:18px}}
 `;
@@ -583,7 +644,7 @@ export default function HomePage() {
           </div>
 
           {tab === "rent" && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }}>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 18 }} className="lx-bhk">
               {BHKS.map((b) => (
                 <button type="button" key={b} className={`lx-tab ${fBhk === b ? "on" : ""}`} onClick={() => setFBhk(fBhk === b ? "" : b)}>{b}</button>
               ))}
