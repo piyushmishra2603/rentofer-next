@@ -48,7 +48,7 @@ const BODY_HTML = `
       <div class="ag-sub">You need a Rentofer account to post commercial listings. It's free and takes under 60 seconds.</div>
       <div class="ag-btns">
         <a class="btn btn-primary btn-lg" href="/login">Sign In</a>
-        <a class="btn btn-teal btn-lg" href="/register">Create Free Account →</a>
+        <a class="btn btn-teal btn-lg" href="/login?mode=signup">Create Free Account →</a>
       </div>
     </div>
   </div>
