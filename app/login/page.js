@@ -4,6 +4,8 @@ import { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import {
   signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  updateProfile,
   onAuthStateChanged,
   sendPasswordResetEmail,
   setPersistence,
@@ -36,11 +38,17 @@ const BODY_HTML = `
   <div class="panel-right">
     <div class="logo-row">
       <div class="logo-icon">🏙️</div>
-      <div class="logo-text">Smart<span>Rent</span></div>
+      <div class="logo-text">Rent<span>ofer</span></div>
     </div>
 
     <h2 id="title">Welcome back</h2>
     <p class="sub" id="subtitle">Sign in to your account to continue</p>
+
+    <div class="field has-icon" id="nameArea" style="display:none">
+      <label>Full name</label>
+      <span class="field-icon">👤</span>
+      <input id="fullName" type="text" placeholder="Your name" autocomplete="name">
+    </div>
 
     <div class="field has-icon">
       <label>Email address</label>
@@ -56,7 +64,13 @@ const BODY_HTML = `
         <button class="eye-btn" type="button" id="eyeBtn" aria-label="Toggle password visibility">👁</button>
       </div>
 
-      <div class="row-opts">
+      <div class="field has-icon" id="confirmArea" style="display:none">
+        <label>Confirm password</label>
+        <span class="field-icon">🔒</span>
+        <input id="password2" type="password" placeholder="Re-enter your password" autocomplete="new-password">
+      </div>
+
+      <div class="row-opts" id="optsRow">
         <label class="remember-label">
           <input type="checkbox" id="remember">
           Remember me
@@ -69,7 +83,7 @@ const BODY_HTML = `
       <span id="btnText">Sign In</span>
     </button>
 
-    <p class="signup-row" id="signupRow">Don't have an account? <a href="/signup">Create one →</a></p>
+    <p class="signup-row" id="signupRow"><span id="signupText">Don't have an account? <a href="#" id="toSignup">Create one free →</a></span><span id="loginText" style="display:none">Already have an account? <a href="#" id="toLogin">Sign in →</a></span></p>
     <p class="signup-row" id="backRow" style="display:none"><a href="#" id="backLink">← Back to sign in</a></p>
 
     <p id="msg"></p>
@@ -88,7 +102,7 @@ export default function LoginPage() {
     if (!root) return;
     const $ = (id) => root.querySelector("#" + id);
 
-    let mode = "login"; // "login" | "reset"
+    let mode = "login"; // "login" | "signup" | "reset"
     let busy = false;
     let cooldownTimer = null;
 
@@ -118,15 +132,57 @@ export default function LoginPage() {
       mode = next;
       setMsg("");
       const reset = next === "reset";
+      const signup = next === "signup";
       $("passArea").style.display = reset ? "none" : "";
+      $("nameArea").style.display = signup ? "" : "none";
+      $("confirmArea").style.display = signup ? "" : "none";
+      $("optsRow").style.display = signup ? "none" : "";
       $("signupRow").style.display = reset ? "none" : "";
+      $("signupText").style.display = signup ? "none" : "";
+      $("loginText").style.display = signup ? "" : "none";
       $("backRow").style.display = reset ? "" : "none";
-      $("title").textContent = reset ? "Reset your password" : "Welcome back";
+      $("password").autocomplete = signup ? "new-password" : "current-password";
+      $("title").textContent = reset ? "Reset your password" : signup ? "Create your free account" : "Welcome back";
       $("subtitle").textContent = reset
         ? "Enter your account email and we'll send you a link to set a new password."
+        : signup
+        ? "Free forever — list properties and contact owners directly."
         : "Sign in to your account to continue";
-      if (!cooldownTimer) setBtn(reset ? "Send Reset Link" : "Sign In");
+      if (!cooldownTimer) setBtn(reset ? "Send Reset Link" : signup ? "Create Account" : "Sign In");
       $("email").focus();
+    }
+
+    async function signup() {
+      const name = $("fullName").value.trim();
+      const email = $("email").value.trim();
+      const password = $("password").value;
+      const password2 = $("password2").value;
+      setMsg("");
+      if (!name || !email || !password) { setMsg("Please fill in all fields."); shake(); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setMsg("Please enter a valid email address."); shake(); return; }
+      if (password.length < 6) { setMsg("Password must be at least 6 characters."); shake(); return; }
+      if (password !== password2) { setMsg("Passwords do not match."); shake(); return; }
+      busy = true;
+      setBtn('<span class="spinner"></span> Creating account…', true);
+      try {
+        await setPersistence(auth, browserLocalPersistence);
+        const cred = await createUserWithEmailAndPassword(auth, email, password);
+        try { await updateProfile(cred.user, { displayName: name }); } catch {}
+        setMsg("Account created! Redirecting…", "success");
+        setTimeout(() => router.push("/"), 800);
+      } catch (err) {
+        const friendly = {
+          "auth/email-already-in-use": "An account with this email already exists. Please sign in.",
+          "auth/invalid-email": "Please enter a valid email address.",
+          "auth/weak-password": "Password is too weak. Use at least 6 characters.",
+          "auth/network-request-failed": "Network error. Check your connection.",
+        };
+        setMsg(friendly[err.code] || "Could not create the account. Please try again.");
+        shake();
+        setBtn("Create Account");
+      } finally {
+        busy = false;
+      }
     }
 
     async function login() {
@@ -225,6 +281,7 @@ export default function LoginPage() {
     const submit = () => {
       if (busy) return;
       if (mode === "reset") sendReset();
+      else if (mode === "signup") signup();
       else login();
     };
 
@@ -239,6 +296,8 @@ export default function LoginPage() {
       if (e.key === "Enter") submit();
     };
     const onForgot = () => setMode("reset");
+    const onToSignup = (e) => { e.preventDefault(); setMode("signup"); };
+    const onToLogin = (e) => { e.preventDefault(); setMode("login"); };
     const onBack = (e) => {
       e.preventDefault();
       setMode("login");
@@ -257,6 +316,11 @@ export default function LoginPage() {
     const forgotBtn = $("forgotBtn");
     const eyeBtn = $("eyeBtn");
     const backLink = $("backLink");
+    const toSignup = $("toSignup");
+    const toLogin = $("toLogin");
+    toSignup.addEventListener("click", onToSignup);
+    toLogin.addEventListener("click", onToLogin);
+    try { if (new URLSearchParams(window.location.search).get("mode") === "signup") setMode("signup"); } catch {}
 
     // Let the "Forgot password?" link carry the typed email over to the reset screen.
     root.addEventListener("keydown", onKeydown);
@@ -275,6 +339,8 @@ export default function LoginPage() {
       forgotBtn.removeEventListener("click", onForgot);
       eyeBtn.removeEventListener("click", togglePass);
       backLink.removeEventListener("click", onBack);
+      toSignup.removeEventListener("click", onToSignup);
+      toLogin.removeEventListener("click", onToLogin);
       rippleEls.forEach((el) => el.removeEventListener("click", rippleHandler));
     };
   }, [router]);
