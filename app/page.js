@@ -483,7 +483,7 @@ export default function HomePage() {
           </div>
         ) : (
           <div>
-            <Link className="nb nb-gold" href="/owner-dashboard" style={{ textDecoration: "none", justifyContent: "center", display: "flex" }} onClick={() => setMobOpen(false)}>📋 My Dashboard</Link>
+            <Link className="nb nb-gold" href="/profile" style={{ textDecoration: "none", justifyContent: "center", display: "flex" }} onClick={() => setMobOpen(false)}>📋 My Dashboard</Link>
             <button className="nb nb-logout" onClick={doLogout} style={{ width: "100%", justifyContent: "center", marginTop: 7, borderRadius: 8, padding: 11 }}>🚪 Sign Out</button>
           </div>
         )}
@@ -529,7 +529,7 @@ export default function HomePage() {
           ) : (
             <>
               <div className="nav-user-pill">
-                <div className="nav-av" onClick={() => router.push("/owner-dashboard")} title="My Dashboard" style={{ width: 28, height: 28, fontSize: 13, borderWidth: 1.5, cursor: "pointer" }}>
+                <div className="nav-av" onClick={() => router.push("/profile")} title="My Dashboard" style={{ width: 28, height: 28, fontSize: 13, borderWidth: 1.5, cursor: "pointer" }}>
                   {(authUser.displayName || authUser.email || "U")[0].toUpperCase()}
                 </div>
                 <span>{authUser.displayName || (authUser.email ? authUser.email.split("@")[0] : "User")}</span>
@@ -902,7 +902,7 @@ export default function HomePage() {
               <Link className="fl" href="/post-property">→ List a Home</Link>
               <Link className="fl" href="/post-commercial">→ List a Commercial Space</Link>
               <Link className="fl" href="/owner-guide">→ Owner Guide</Link>
-              <Link className="fl" href="/owner-dashboard">→ My Dashboard</Link>
+              <Link className="fl" href="/profile">→ My Dashboard</Link>
             </div>
             <div>
               <div className="ffc-t">Company</div>
