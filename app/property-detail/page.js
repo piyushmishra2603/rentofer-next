@@ -59,6 +59,33 @@ export async function generateMetadata({ searchParams }) {
   };
 }
 
-export default function Page() {
-  return <PropertyDetailClient />;
+export default async function Page({ searchParams }) {
+  const sp = (await searchParams) || {};
+  const id = typeof sp.id === "string" ? sp.id : "";
+  const commercial = String(sp.type || "").toLowerCase() === "commercial";
+  const d = await loadListing(id, commercial);
+
+  let jsonLd = null;
+  if (d && d.approved === true) {
+    const img = d.coverImage || d.coverPhoto || (Array.isArray(d.images) && d.images[0]) || (Array.isArray(d.photos) && d.photos[0]) || undefined;
+    jsonLd = {
+      "@context": "https://schema.org",
+      "@type": "Product",
+      name: d.title || d.name || "Property for rent",
+      description: [d.bhk, d.furnishing, d.type].filter(Boolean).join(" · ") + " for rent on Rentofer",
+      image: img ? [img] : undefined,
+      url: `${SITE_URL}/property-detail?id=${id}${commercial ? "&type=commercial" : ""}`,
+      offers: Number(d.price)
+        ? { "@type": "Offer", price: Number(d.price), priceCurrency: "INR", availability: "https://schema.org/InStock" }
+        : undefined,
+      areaServed: [d.locality || d.area, d.city].filter(Boolean).join(", ") || undefined,
+    };
+  }
+
+  return (
+    <>
+      {jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />}
+      <PropertyDetailClient />
+    </>
+  );
 }
