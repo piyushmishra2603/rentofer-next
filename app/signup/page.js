@@ -26,7 +26,7 @@ const BODY_HTML = `
     </div>
 
     <div class="card-title">Create your <span>Account</span></div>
-    <div class="card-sub">Free forever — no brokerage, no fees</div>
+    <div class="card-sub">Free listings — no brokerage, no fees</div>
 
     <div class="steps" id="stepIndicator">
       <div class="step-item">
