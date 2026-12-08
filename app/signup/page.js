@@ -3,13 +3,17 @@
 import { useEffect, useRef } from "react";
 import {
   createUserWithEmailAndPassword,
+  sendEmailVerification,
   GoogleAuthProvider,
   signInWithPopup,
   updateProfile,
 } from "firebase/auth";
-import { doc, setDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
 import "./page.css";
+
+const CLOUD_NAME = "dq3hko9hn";
+const UPLOAD_PRESET = "dl6dnzau";
 
 const BODY_HTML = `
 <div class="bg-grid"></div>
@@ -18,11 +22,11 @@ const BODY_HTML = `
   <div class="card-header">
     <div class="logo">
       <div class="logo-mark">🏠</div>
-      <div class="logo-text">Smart<em>Rent</em></div>
+      <div class="logo-text">Rent<em>ofer</em></div>
     </div>
 
     <div class="card-title">Create your <span>Account</span></div>
-    <div class="card-sub">Join thousands finding their perfect home</div>
+    <div class="card-sub">Free forever — no brokerage, no fees</div>
 
     <div class="steps" id="stepIndicator">
       <div class="step-item">
@@ -37,7 +41,7 @@ const BODY_HTML = `
       <div class="step-line" id="line2"></div>
       <div class="step-item">
         <div class="step-dot" id="dot3">✓</div>
-        <div class="step-label" id="lbl3">Verify</div>
+        <div class="step-label" id="lbl3">Done</div>
       </div>
     </div>
   </div>
@@ -73,7 +77,7 @@ const BODY_HTML = `
       </div>
 
       <div class="form-group">
-        <label class="form-label">Phone Number</label>
+        <label class="form-label">Phone Number <span style="font-weight:400;opacity:.6">(optional)</span></label>
         <div class="input-wrap">
           <svg class="input-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 13 19.79 19.79 0 0 1 1.61 4.44 2 2 0 0 1 3.59 2.22h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L7.91 9.91a16 16 0 0 0 6.1 6.1l.91-.91a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 21.75 17z"/></svg>
           <input type="tel" id="phoneInput" class="field" placeholder="+91 98765 43210" autocomplete="tel">
@@ -89,7 +93,7 @@ const BODY_HTML = `
             <option value="">Select role…</option>
             <option value="tenant">Tenant / Looking for home</option>
             <option value="landlord">Landlord / Property Owner</option>
-            <option value="agent">Real Estate Agent</option>
+            <option value="agent">Agent</option>
           </select>
         </div>
         <div class="field-err" id="errRole">Please select your role</div>
@@ -98,7 +102,7 @@ const BODY_HTML = `
       <div class="check-row" style="margin-top:4px">
         <input type="checkbox" class="custom-check" id="termsCheck">
         <label class="check-label" for="termsCheck">
-          I agree to the <a href="#">Terms of Service</a> and <a href="#">Privacy Policy</a>
+          I agree to the <a href="/terms" target="_blank" rel="noopener">Terms of Service</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>
         </label>
       </div>
 
@@ -174,53 +178,12 @@ const BODY_HTML = `
       </div>
     </div>
 
-    <div class="step-panel" id="panel3">
-      <div class="otp-title">Two-Step Verification</div>
-      <p class="otp-sub">We sent a 6-digit code to<br><b id="otpEmailDisplay">your email</b></p>
-
-      <div class="otp-timer">
-        <div class="timer-ring">
-          <svg class="timer-svg" width="64" height="64" viewBox="0 0 64 64">
-            <circle class="timer-track" cx="32" cy="32" r="26"/>
-            <circle class="timer-prog" id="timerCircle" cx="32" cy="32" r="26"/>
-          </svg>
-          <div class="timer-num" id="timerNum">30</div>
-        </div>
-        <div class="timer-label">seconds remaining</div>
-      </div>
-
-      <div class="otp-boxes" id="otpBoxes">
-        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]">
-        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]">
-        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]">
-        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]">
-        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]">
-        <input type="text" class="otp-box" maxlength="1" inputmode="numeric" pattern="[0-9]">
-      </div>
-
-      <div class="otp-resend">
-        Didn't receive the code?
-        <button id="resendBtn" type="button" disabled>Resend OTP</button>
-      </div>
-
-      <div style="display:flex;gap:10px;">
-        <button class="btn-ghost" id="backToStep2" type="button">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
-          Back
-        </button>
-        <button class="btn-primary" id="verifyBtn" type="button" style="flex:1">
-          <div class="btn-spinner"></div>
-          <span class="btn-txt">Verify & Continue</span>
-        </button>
-      </div>
-    </div>
-
     <div class="step-panel" id="panel4">
       <div class="success-wrap">
         <div class="success-icon">🎉</div>
         <div class="success-title">Welcome aboard!</div>
-        <p class="success-sub">Your SmartRent account has been created and verified successfully. You're all set to find your perfect home.</p>
-        <button class="btn-primary" id="goDashBtn" type="button"><span class="btn-txt">Go to Dashboard →</span></button>
+        <p class="success-sub">Your Rentofer account is ready. We've also emailed you a link to confirm your address — you can do that any time. Happy renting!</p>
+        <button class="btn-primary" id="goDashBtn" type="button"><span class="btn-txt">Start Exploring →</span></button>
       </div>
     </div>
 
@@ -244,10 +207,8 @@ export default function SignupPage() {
     const $ = (id) => document.getElementById(id);
 
     let currentStep = 1;
-    let generatedOTP = "";
-    let timerInterval = null;
-    let timerSeconds = 30;
     let userData = {};
+    let avatarFile = null;
 
     /* ── Google signup ── */
     async function handleGoogle() {
@@ -255,17 +216,48 @@ export default function SignupPage() {
       try {
         const result = await signInWithPopup(auth, provider);
         const user = result.user;
-        await setDoc(doc(db, "users", user.uid), {
-          name: user.displayName,
-          email: user.email,
-          photo: user.photoURL,
-          role: "tenant",
-          createdAt: new Date().toISOString(),
-        });
+        const ref = doc(db, "users", user.uid);
+        const existing = await getDoc(ref).catch(() => null);
+        if (!existing || !existing.exists()) {
+          await setDoc(ref, {
+            name: user.displayName || "",
+            email: user.email || "",
+            photo: user.photoURL || "",
+            role: "tenant",
+            createdAt: new Date().toISOString(),
+          });
+        }
         showToast("✅ Signed in with Google!");
         setTimeout(() => { window.location.href = "/"; }, 1000);
       } catch (e) {
-        showToast("⚠️ " + e.message, true);
+        if (e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request")) return;
+        showToast("⚠️ Could not sign in with Google. Please try again.", true);
+      }
+    }
+
+    function friendlyError(e) {
+      const map = {
+        "auth/email-already-in-use": "This email already has an account. Please sign in instead.",
+        "auth/invalid-email": "Please enter a valid email address.",
+        "auth/weak-password": "That password is too weak. Try a longer one.",
+        "auth/network-request-failed": "Network error. Check your connection and try again.",
+        "auth/operation-not-allowed": "Email sign-up is not switched on yet. Please contact support.",
+      };
+      return map[e && e.code] || "Could not create the account. Please try again.";
+    }
+
+    async function uploadAvatar(file) {
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        fd.append("upload_preset", UPLOAD_PRESET);
+        fd.append("folder", "rentofer/avatars");
+        const r = await fetch(`https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`, { method: "POST", body: fd });
+        if (!r.ok) return "";
+        const j = await r.json();
+        return j.secure_url || "";
+      } catch {
+        return "";
       }
     }
 
@@ -273,14 +265,15 @@ export default function SignupPage() {
     function onFileChange() {
       const file = this.files[0];
       if (!file) return;
+      if (file.size > 5 * 1024 * 1024) { showToast("⚠️ Photo must be under 5 MB", true); return; }
       const reader = new FileReader();
       reader.onload = (e) => {
         const img = $("avatarPreview");
         img.src = e.target.result;
         img.classList.add("show");
         $("avatarPlus").style.display = "none";
-        userData.photo = e.target.result;
       };
+      avatarFile = file;
       reader.readAsDataURL(file);
     }
 
@@ -374,120 +367,27 @@ export default function SignupPage() {
       try {
         const userCred = await createUserWithEmailAndPassword(auth, userData.email, userData.password);
         const user = userCred.user;
-        if (userData.name) await updateProfile(user, { displayName: userData.name });
+        const photo = avatarFile ? await uploadAvatar(avatarFile) : "";
+        try { await updateProfile(user, { displayName: userData.name, photoURL: photo || null }); } catch (_) {}
 
         await setDoc(doc(db, "users", user.uid), {
           name: userData.name,
           email: userData.email,
           phone: userData.phone || "",
           role: userData.role,
-          photo: userData.photo || "https://i.pravatar.cc/100",
+          photo,
           createdAt: new Date().toISOString(),
-          verified: false,
         });
 
-        userData.uid = user.uid;
-        sendOTP();
-        showStep(3);
-        $("otpEmailDisplay").textContent = userData.email;
-        startTimer();
+        try { await sendEmailVerification(user); } catch (_) {}
+        showStep(4);
       } catch (e) {
-        showToast("⚠️ " + (e.message || "Signup failed"), true);
+        showToast("⚠️ " + friendlyError(e), true);
       }
       btn.classList.remove("loading"); btn.disabled = false;
     }
 
     function goToStep1() { showStep(1); }
-    function goToStep2FromOTP() { stopTimer(); showStep(2); }
-
-    /* ── OTP engine ── */
-    function generateOTP() { return String(Math.floor(100000 + Math.random() * 900000)); }
-    function sendOTP() {
-      generatedOTP = generateOTP();
-      console.log("[SmartRent] OTP:", generatedOTP);
-      showToast("📧 OTP sent! (Demo: " + generatedOTP + ")");
-    }
-    function resendOTP() {
-      sendOTP();
-      startTimer();
-      $("resendBtn").disabled = true;
-      boxes.forEach((b) => { b.value = ""; b.classList.remove("filled"); });
-      boxes[0].focus();
-    }
-
-    function startTimer() {
-      stopTimer();
-      timerSeconds = 30;
-      updateTimerUI();
-      $("resendBtn").disabled = true;
-      timerInterval = setInterval(() => {
-        timerSeconds--;
-        updateTimerUI();
-        if (timerSeconds <= 0) { stopTimer(); $("resendBtn").disabled = false; }
-      }, 1000);
-    }
-    function stopTimer() { clearInterval(timerInterval); timerInterval = null; }
-    function updateTimerUI() {
-      $("timerNum").textContent = timerSeconds;
-      const circumference = 163;
-      const offset = circumference - (timerSeconds / 30) * circumference;
-      $("timerCircle").style.strokeDashoffset = offset;
-      $("timerCircle").style.stroke = timerSeconds > 15 ? "var(--accent)" : timerSeconds > 7 ? "var(--orange)" : "var(--red)";
-    }
-
-    const boxes = Array.from(rootRef.current.querySelectorAll(".otp-box"));
-    function getOTPValue() { return boxes.map((b) => b.value).join(""); }
-    function checkAutoVerify() { if (getOTPValue().length === 6) verifyOTP(); }
-
-    const otpInputHandlers = boxes.map((box, i) => {
-      const onInput = () => {
-        const v = box.value.replace(/\D/g, "");
-        box.value = v.slice(-1);
-        box.classList.toggle("filled", box.value !== "");
-        if (box.value && i < boxes.length - 1) boxes[i + 1].focus();
-        checkAutoVerify();
-      };
-      const onKeydown = (e) => {
-        if (e.key === "Backspace" && !box.value && i > 0) {
-          boxes[i - 1].focus();
-          boxes[i - 1].value = "";
-          boxes[i - 1].classList.remove("filled");
-        }
-      };
-      const onPaste = (e) => {
-        e.preventDefault();
-        const text = (e.clipboardData || window.clipboardData).getData("text").replace(/\D/g, "");
-        [...text.slice(0, 6)].forEach((ch, j) => { if (boxes[j]) { boxes[j].value = ch; boxes[j].classList.add("filled"); } });
-        const next = Math.min(text.length, 5);
-        boxes[next].focus();
-        checkAutoVerify();
-      };
-      box.addEventListener("input", onInput);
-      box.addEventListener("keydown", onKeydown);
-      box.addEventListener("paste", onPaste);
-      return { box, onInput, onKeydown, onPaste };
-    });
-
-    async function verifyOTP() {
-      const entered = getOTPValue();
-      if (entered.length < 6) { showToast("⚠️ Enter all 6 digits", true); return; }
-      const btn = $("verifyBtn");
-      btn.classList.add("loading"); btn.disabled = true;
-      await new Promise((r) => setTimeout(r, 800));
-
-      if (entered === generatedOTP) {
-        stopTimer();
-        try {
-          if (userData.uid) await setDoc(doc(db, "users", userData.uid), { verified: true }, { merge: true });
-        } catch (_) {}
-        btn.classList.remove("loading"); btn.disabled = false;
-        showStep(4);
-      } else {
-        boxes.forEach((b) => { b.classList.add("error"); setTimeout(() => b.classList.remove("error"), 600); });
-        showToast("❌ Incorrect OTP. Try again.", true);
-        btn.classList.remove("loading"); btn.disabled = false;
-      }
-    }
 
     /* ── Toast ── */
     let toastTimer;
@@ -500,13 +400,6 @@ export default function SignupPage() {
       toastTimer = setTimeout(() => t.classList.remove("show"), 3400);
     }
 
-    /* ── Focus first OTP box when step 3 opens ── */
-    const panel3 = $("panel3");
-    const observer = new MutationObserver(() => {
-      if (panel3.classList.contains("active")) setTimeout(() => boxes[0].focus(), 200);
-    });
-    observer.observe(panel3, { attributes: true, attributeFilter: ["class"] });
-
     /* ── wire up buttons ── */
     const avatarRing = $("avatarRing");
     const fileInput = $("fileInput");
@@ -517,9 +410,6 @@ export default function SignupPage() {
     const togglePass2 = $("togglePass2");
     const backToStep1 = $("backToStep1");
     const step2Btn = $("step2Btn");
-    const backToStep2 = $("backToStep2");
-    const verifyBtn = $("verifyBtn");
-    const resendBtn = $("resendBtn");
     const goDashBtn = $("goDashBtn");
 
     const onAvatarClick = () => fileInput.click();
@@ -536,14 +426,9 @@ export default function SignupPage() {
     togglePass2.addEventListener("click", onTogglePass2);
     backToStep1.addEventListener("click", goToStep1);
     step2Btn.addEventListener("click", goToStep3);
-    backToStep2.addEventListener("click", goToStep2FromOTP);
-    verifyBtn.addEventListener("click", verifyOTP);
-    resendBtn.addEventListener("click", resendOTP);
     goDashBtn.addEventListener("click", onGoDash);
 
     return () => {
-      stopTimer();
-      observer.disconnect();
       avatarRing.removeEventListener("click", onAvatarClick);
       fileInput.removeEventListener("change", onFileChange);
       passInput.removeEventListener("input", checkStrength);
@@ -553,15 +438,7 @@ export default function SignupPage() {
       togglePass2.removeEventListener("click", onTogglePass2);
       backToStep1.removeEventListener("click", goToStep1);
       step2Btn.removeEventListener("click", goToStep3);
-      backToStep2.removeEventListener("click", goToStep2FromOTP);
-      verifyBtn.removeEventListener("click", verifyOTP);
-      resendBtn.removeEventListener("click", resendOTP);
       goDashBtn.removeEventListener("click", onGoDash);
-      otpInputHandlers.forEach(({ box, onInput, onKeydown, onPaste }) => {
-        box.removeEventListener("input", onInput);
-        box.removeEventListener("keydown", onKeydown);
-        box.removeEventListener("paste", onPaste);
-      });
     };
   }, []);
 
