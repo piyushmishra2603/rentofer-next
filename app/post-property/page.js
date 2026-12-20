@@ -11,6 +11,10 @@ const UPLOAD_PRESET = "dl6dnzau";
 const CLOUDINARY_URL = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/image/upload`;
 const CLOUDINARY_VIDEO_URL = `https://api.cloudinary.com/v1_1/${CLOUD_NAME}/video/upload`;
 
+function cloudErr(xhr) {
+  try { return JSON.parse(xhr.responseText).error.message; } catch { return "HTTP " + xhr.status; }
+}
+
 const BODY_HTML = `
 <div class="bg-scene"><div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div></div>
 <div class="dot-grid"></div>
@@ -384,7 +388,7 @@ const BODY_HTML = `
 
         <div class="info-row info">
           <span class="ii">☁️</span>
-          <div>Photos upload to <strong>Cloudinary CDN</strong> for fast delivery worldwide. Max <strong>5 MB</strong> per photo · JPG, PNG, WEBP · Up to <strong>20 photos</strong>. Click ⭐ to set your cover photo.</div>
+          <div>Photos upload to <strong>Cloudinary CDN</strong> for fast delivery worldwide. Any photo from your phone or camera (large photos are resized automatically) · Up to <strong>20 photos</strong>. Click ⭐ to set your cover photo.</div>
         </div>
 
         <div class="photo-bar">
@@ -396,8 +400,8 @@ const BODY_HTML = `
           <span class="drop-icon">📸</span>
           <div class="drop-title">Drag &amp; Drop photos here</div>
           <div class="drop-sub">or click to browse from your device</div>
-          <span class="drop-limit">JPG · PNG · WEBP · Max 5 MB each · Up to 20 photos</span>
-          <input type="file" id="imageInput" multiple accept="image/jpeg,image/png,image/webp" hidden>
+          <span class="drop-limit">Photos from camera or gallery · Up to 20 photos</span>
+          <input type="file" id="imageInput" multiple accept="image/*" hidden>
         </div>
 
         <div id="imgGrid" class="img-grid"></div>
@@ -420,8 +424,8 @@ const BODY_HTML = `
           <span class="drop-icon">🎬</span>
           <div class="drop-title">Drag &amp; Drop videos here</div>
           <div class="drop-sub">or click to browse from your device</div>
-          <span class="drop-limit">MP4 · WEBM · MOV · Max 50 MB each · Up to 5 videos</span>
-          <input type="file" id="videoInput" multiple accept="video/mp4,video/webm,video/quicktime" hidden>
+          <span class="drop-limit">MP4 · MOV · WEBM · Max 100 MB each · Up to 5 videos</span>
+          <input type="file" id="videoInput" multiple accept="video/*" hidden>
         </div>
 
         <div id="videoGrid" class="img-grid"></div>
@@ -755,23 +759,70 @@ export default function PostPropertyPage() {
       cleanupFns.push(() => fileInput.removeEventListener("change", onFileChange));
     }
 
-    function addFiles(newFiles) {
-      const MAX_SIZE = 5 * 1024 * 1024;
-      const VALID_TYPES = ["image/jpeg", "image/png", "image/webp"];
-      const tooLarge = newFiles.filter((f) => f.size > MAX_SIZE);
-      const wrongType = newFiles.filter((f) => !VALID_TYPES.includes(f.type));
-      const valid = newFiles.filter((f) => VALID_TYPES.includes(f.type) && f.size <= MAX_SIZE);
+    /* Phone photos are often 8-30 MB. We shrink them here (max 2000px, JPEG) so they upload fast and reliably. */
+    const UPLOAD_MAX = 9 * 1024 * 1024;
+    async function prepareImage(file) {
+      const isHeic = /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name || "");
+      try {
+        let src = null, w = 0, h = 0;
+        if (window.createImageBitmap) {
+          try { src = await createImageBitmap(file); w = src.width; h = src.height; } catch (_) { src = null; }
+        }
+        if (!src) {
+          src = await new Promise((resolve, reject) => {
+            const img = new Image();
+            const u = URL.createObjectURL(file);
+            img.onload = () => { URL.revokeObjectURL(u); resolve(img); };
+            img.onerror = () => { URL.revokeObjectURL(u); reject(new Error("decode")); };
+            img.src = u;
+          });
+          w = src.naturalWidth; h = src.naturalHeight;
+        }
+        const scale = Math.min(1, 2000 / Math.max(w, h));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#fff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+        if (src.close) src.close();
+        const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.82));
+        if (!blob) throw new Error("blob");
+        if (scale === 1 && file.size <= blob.size && /^image\/(jpeg|png|webp)$/.test(file.type) && file.size <= UPLOAD_MAX) return file;
+        return new File([blob], (file.name || "photo").replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" });
+      } catch (_) {
+        if (isHeic) return null;
+        return file.size <= UPLOAD_MAX ? file : null;
+      }
+    }
 
-      if (tooLarge.length) showToast(`${tooLarge.length} file(s) skipped — must be under 5 MB.`, "warn");
-      if (wrongType.length) showToast(`${wrongType.length} file(s) skipped — JPG, PNG, WEBP only.`, "warn");
+    async function addFiles(newFiles) {
+      const RAW_MAX = 40 * 1024 * 1024;
+      const isImg = (f) => (f.type && f.type.startsWith("image/")) || /\.(jpe?g|png|webp|heic|heif)$/i.test(f.name || "");
+      const wrongType = newFiles.filter((f) => !isImg(f));
+      const tooLarge = newFiles.filter((f) => isImg(f) && f.size > RAW_MAX);
+      const valid = newFiles.filter((f) => isImg(f) && f.size <= RAW_MAX);
+
+      if (tooLarge.length) showToast(`${tooLarge.length} file(s) skipped — over 40 MB.`, "warn");
+      if (wrongType.length) showToast(`${wrongType.length} file(s) skipped — only photos are allowed here.`, "warn");
 
       const remaining = 20 - uploadedFiles.length;
       if (valid.length > remaining) showToast(`Only ${remaining} more photo(s) allowed (max 20).`, "warn");
-      valid.slice(0, remaining).forEach((file) => {
-        uploadedFiles.push({ file, previewUrl: URL.createObjectURL(file), cloudinaryUrl: null, status: "pending" });
-      });
-      renderPreviews();
-      updatePhotoCount();
+      const batch = valid.slice(0, Math.max(0, remaining));
+      if (!batch.length) return;
+
+      showToast(`Preparing ${batch.length} photo(s)…`, "info");
+      let failed = 0;
+      for (const file of batch) {
+        if (uploadedFiles.length >= 20) break;
+        const out = await prepareImage(file);
+        if (!out) { failed++; continue; }
+        uploadedFiles.push({ file: out, previewUrl: URL.createObjectURL(out), cloudinaryUrl: null, status: "pending" });
+        renderPreviews();
+        updatePhotoCount();
+      }
+      if (failed) showToast(`${failed} photo(s) could not be read (HEIC?). Please choose JPG or PNG photos.`, "warn");
     }
 
     function renderPreviews() {
@@ -810,8 +861,8 @@ export default function PostPropertyPage() {
 
     /* ── VIDEO UPLOAD (optional, up to MAX_VIDEOS) ── */
     const MAX_VIDEOS = 5;
-    const MAX_VIDEO_SIZE = 50 * 1024 * 1024;
-    const VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
+    const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
+    const isVid = (f) => (f.type && f.type.startsWith("video/")) || /\.(mp4|mov|m4v|webm|3gp)$/i.test(f.name || "");
     let uploadedVideos = [];
     const videoDrop = $("videoDropZone");
     const videoInput = $("videoInput");
@@ -841,10 +892,10 @@ export default function PostPropertyPage() {
 
     function addVideos(newFiles) {
       const tooLarge = newFiles.filter((f) => f.size > MAX_VIDEO_SIZE);
-      const wrongType = newFiles.filter((f) => !VIDEO_TYPES.includes(f.type));
-      const valid = newFiles.filter((f) => VIDEO_TYPES.includes(f.type) && f.size <= MAX_VIDEO_SIZE);
-      if (tooLarge.length) showToast(`${tooLarge.length} video(s) skipped — must be under 50 MB.`, "warn");
-      if (wrongType.length) showToast(`${wrongType.length} file(s) skipped — MP4, WEBM or MOV only.`, "warn");
+      const wrongType = newFiles.filter((f) => !isVid(f));
+      const valid = newFiles.filter((f) => isVid(f) && f.size <= MAX_VIDEO_SIZE);
+      if (tooLarge.length) showToast(`${tooLarge.length} video(s) skipped — must be under 100 MB. Try a shorter clip.`, "warn");
+      if (wrongType.length) showToast(`${wrongType.length} file(s) skipped — please choose video files only.`, "warn");
       const remaining = MAX_VIDEOS - uploadedVideos.length;
       if (valid.length > remaining) showToast(`Only ${remaining} more video(s) allowed (max ${MAX_VIDEOS}).`, "warn");
       valid.slice(0, remaining).forEach((file) => {
@@ -878,30 +929,66 @@ export default function PostPropertyPage() {
       renderVideoPreviews();
     }
 
+    /* Videos go up in 8 MB pieces so they survive slow or unstable mobile connections. */
     function uploadSingleVideo(file, idx) {
-      return new Promise((resolve, reject) => {
-        const fd = new FormData();
-        fd.append("file", file);
-        fd.append("upload_preset", UPLOAD_PRESET);
-        fd.append("folder", "rentofer/property-videos");
-        const xhr = new XMLHttpRequest();
-        xhr.open("POST", CLOUDINARY_VIDEO_URL, true);
-        xhr.upload.onprogress = (e) => {
-          if (e.lengthComputable) {
-            const bar = $(`vi-bar-${idx}`);
-            if (bar) bar.style.width = Math.round((e.loaded / e.total) * 95) + "%";
+      const CHUNK = 8 * 1024 * 1024;
+      const total = file.size;
+      const uid = Date.now() + "-" + Math.random().toString(36).slice(2);
+
+      const sendPart = (start) =>
+        new Promise((resolve, reject) => {
+          const end = total <= CHUNK ? total : Math.min(start + CHUNK, total);
+          const fd = new FormData();
+          fd.append("file", total <= CHUNK ? file : file.slice(start, end), file.name || "video.mp4");
+          fd.append("upload_preset", UPLOAD_PRESET);
+          fd.append("folder", "rentofer/property-videos");
+          const xhr = new XMLHttpRequest();
+          xhr.open("POST", CLOUDINARY_VIDEO_URL, true);
+          if (total > CHUNK) {
+            xhr.setRequestHeader("X-Unique-Upload-Id", uid);
+            xhr.setRequestHeader("Content-Range", `bytes ${start}-${end - 1}/${total}`);
           }
-        };
-        xhr.onload = () => {
-          if (xhr.status === 200) {
-            try { resolve(JSON.parse(xhr.responseText).secure_url); } catch (e) { reject(e); }
-          } else {
-            reject(new Error(`Cloudinary HTTP ${xhr.status}`));
+          xhr.upload.onprogress = (e) => {
+            if (e.lengthComputable) {
+              const bar = $(`vi-bar-${idx}`);
+              const done = total <= CHUNK ? e.loaded : start + e.loaded;
+              if (bar) bar.style.width = Math.min(97, Math.round((done / total) * 97)) + "%";
+            }
+          };
+          xhr.onload = () => {
+            if (xhr.status >= 200 && xhr.status < 300) {
+              try { resolve(JSON.parse(xhr.responseText)); } catch (e) { reject(e); }
+            } else {
+              reject(new Error(cloudErr(xhr)));
+            }
+          };
+          xhr.onerror = () => reject(new Error("Network error during video upload"));
+          xhr.ontimeout = () => reject(new Error("Video upload timed out"));
+          xhr.send(fd);
+        });
+
+      const sendWithRetry = async (start) => {
+        let lastErr;
+        for (let t = 0; t < 3; t++) {
+          try { return await sendPart(start); } catch (e) {
+            lastErr = e;
+            await new Promise((r) => setTimeout(r, 1200 * (t + 1)));
           }
-        };
-        xhr.onerror = () => reject(new Error("Network error during video upload"));
-        xhr.send(fd);
-      });
+        }
+        throw lastErr;
+      };
+
+      return (async () => {
+        if (total <= CHUNK) {
+          const j = await sendWithRetry(0);
+          if (!j.secure_url) throw new Error("No video URL returned");
+          return j.secure_url;
+        }
+        let last = null;
+        for (let start = 0; start < total; start += CHUNK) last = await sendWithRetry(start);
+        if (!last || !last.secure_url) throw new Error("No video URL returned");
+        return last.secure_url;
+      })();
     }
 
     async function uploadAllVideos() {
@@ -937,6 +1024,7 @@ export default function PostPropertyPage() {
           const st = $(`vi-st-${i}`);
           if (st) { st.textContent = "✗ Failed"; st.style.color = "var(--rose)"; }
           row.classList.add("error");
+          window._lastUploadErr = err && err.message;
           console.error(`Video upload failed for ${item.file.name}:`, err);
         }
       }
@@ -969,7 +1057,7 @@ export default function PostPropertyPage() {
             const data = JSON.parse(xhr.responseText);
             resolve(data.secure_url.replace("/upload/", "/upload/f_auto,q_auto:good/"));
           } else {
-            reject(new Error(`Cloudinary HTTP ${xhr.status}`));
+            reject(new Error(cloudErr(xhr)));
           }
         };
         xhr.onerror = () => reject(new Error("Network error during Cloudinary upload"));
@@ -1023,6 +1111,7 @@ export default function PostPropertyPage() {
             st.style.color = "var(--rose)";
           }
           row.classList.add("error");
+          window._lastUploadErr = err && err.message;
           console.error(`Upload failed for ${fname}:`, err);
         }
       }
@@ -1100,7 +1189,7 @@ export default function PostPropertyPage() {
 
       try {
         const imageUrls = await uploadAllToCloudinary();
-        if (imageUrls.length === 0) throw new Error("All photo uploads failed. Please check your connection and try again.");
+        if (imageUrls.length === 0) throw new Error("All photo uploads failed" + (window._lastUploadErr ? " (" + window._lastUploadErr + ")" : "") + ". Please check your connection and try again.");
         if (imageUrls.length < uploadedFiles.length) showToast(`${uploadedFiles.length - imageUrls.length} photo(s) failed — continuing with ${imageUrls.length}.`, "warn");
 
         let videoUrls = [];
@@ -1108,7 +1197,7 @@ export default function PostPropertyPage() {
           if (btn) btn.innerHTML = "⏳ Uploading videos…";
           showToast(`Uploading ${uploadedVideos.length} video(s)… this can take a minute.`, "info");
           videoUrls = await uploadAllVideos();
-          if (videoUrls.length < uploadedVideos.length) showToast(`${uploadedVideos.length - videoUrls.length} video(s) failed — continuing without them.`, "warn");
+          if (videoUrls.length < uploadedVideos.length) showToast(`${uploadedVideos.length - videoUrls.length} video(s) failed${window._lastUploadErr ? " (" + window._lastUploadErr + ")" : ""} — continuing without them.`, "warn");
         }
 
         if (btn) btn.innerHTML = "⏳ Saving listing…";
