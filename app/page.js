@@ -228,6 +228,11 @@ const STYLES = `
   .home-page .con-box{width:calc(100vw - 28px)!important;max-width:420px;padding:24px 18px!important}
   .home-page .mi{padding:0 16px}
 }
+/* ===== hero buttons: solid gold, always readable (added) ===== */
+.home-page .hero-ctas .h-btn-main,.home-page .hero-ctas .h-btn-sec{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#ffd24a 0%,#f5b301 55%,#e0a000 100%)!important;color:#1f1500!important;-webkit-text-fill-color:#1f1500!important;opacity:1!important;font-weight:800!important;text-decoration:none!important;border:1.5px solid #b98300!important;border-radius:14px;padding:14px 26px;box-shadow:0 12px 26px -10px rgba(224,160,0,.85),inset 0 1px 0 rgba(255,255,255,.55);text-shadow:none!important;backdrop-filter:none!important;transition:transform .15s,box-shadow .15s,filter .15s}
+.home-page .hero-ctas .h-btn-main:hover,.home-page .hero-ctas .h-btn-sec:hover{transform:translateY(-2px);filter:brightness(1.06);box-shadow:0 16px 30px -10px rgba(224,160,0,.95),inset 0 1px 0 rgba(255,255,255,.6)}
+.home-page .hero-ctas .h-btn-main:active,.home-page .hero-ctas .h-btn-sec:active{transform:translateY(0)}
+.home-page .hero-ctas .h-btn-main *,.home-page .hero-ctas .h-btn-sec *{color:#1f1500!important;-webkit-text-fill-color:#1f1500!important}
 @media(max-width:900px){.home-page .lx-grid{grid-template-columns:1fr 1fr}.home-page .lx-go{grid-column:1/-1}}
 @media(max-width:560px){.home-page .lx-grid{grid-template-columns:1fr}.home-page .lx-search{margin-left:12px;margin-right:12px;border-radius:18px}}
 `;
