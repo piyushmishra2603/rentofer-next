@@ -510,7 +510,7 @@ export default function HomePage() {
       {/* NAVBAR */}
       <nav className={`nav ${navSolid ? "solid" : ""}`}>
         <Link href="/" className="nav-brand">
-          <div className="nav-gem">💎</div>
+          <div className="nav-gem"><img src="/logo.png" alt="Rentofer" height="32" /></div>
           <div className="nav-wordmark">
             <div style={{ display: "flex", alignItems: "baseline", gap: 1 }}>
               <span className="nw-sr">Rentofer</span>
