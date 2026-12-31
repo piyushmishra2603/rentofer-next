@@ -765,19 +765,38 @@ function PropertyDetailsInner() {
       if (ownerPhone) detailHtml.push(`<div class="oc-row"><span>📞</span>${maskPhone(ownerPhone)}</div>`);
       if (ownerWA && buildWaNum(ownerWA) !== buildWaNum(ownerPhone)) detailHtml.push(`<div class="oc-row"><span>💬</span>${maskPhone(ownerWA)} (WhatsApp)</div>`);
       if (ownerEmail) detailHtml.push(`<div class="oc-row"><span>📧</span>${maskEmail(ownerEmail)}</div>`);
-      if (detailHtml.length) detailHtml.push(`<div class="oc-row" style="font-size:12px;opacity:.75"><span>🔒</span>Use the WhatsApp or Call button below to contact the ${roleLbl.toLowerCase()}</div>`);
+      if (detailHtml.length) detailHtml.push(`<div class="oc-row" style="font-size:12px;opacity:.75"><span>🔒</span>${window._currentUser ? `Use the WhatsApp or Call button below to contact the ${roleLbl.toLowerCase()}` : `Sign up or log in (free) to contact the ${roleLbl.toLowerCase()}`}</div>`);
       $("ownerDetail").innerHTML = detailHtml.join("");
 
       const cbWrap = $("contactButtonsWrap");
       cbWrap.innerHTML = "";
-      if (waNum) {
+      const ocBtns = $("ownerContactBtns");
+      ocBtns.innerHTML = "";
+
+      /* Contact is for signed-in users only. Logged-out visitors are asked to sign up (or log in),
+         and the real WhatsApp / phone links are not put on the page at all. */
+      const gated = !window._currentUser;
+      const here = window.location.pathname + window.location.search;
+      const signupHref = `/signup?next=${encodeURIComponent(here)}`;
+      const loginHref = `/login?next=${encodeURIComponent(here)}`;
+      const hasContact = !!(waNum || ownerPhone);
+      if (gated && hasContact) {
+        const gateHtml =
+          `<a class="btn-wa-contact" href="${signupHref}">🔒 Sign up free to contact the ${roleLbl.toLowerCase()}</a>` +
+          `<a class="btn-call-owner" href="${loginHref}">Already have an account? Log in</a>` +
+          `<div style="font-size:12px;opacity:.8;margin-top:8px;text-align:center">Creating an account is free and takes under a minute.</div>`;
+        cbWrap.innerHTML = gateHtml;
+        ocBtns.innerHTML = gateHtml;
+      }
+
+      if (!gated && waNum) {
         const waBtn = document.createElement("a");
         waBtn.className = "btn-wa-contact";
         waBtn.href = waHref; waBtn.target = "_blank"; waBtn.rel = "noopener";
         waBtn.innerHTML = `${waSvg} Contact ${roleLbl} on WhatsApp`;
         cbWrap.appendChild(waBtn);
       }
-      if (ownerPhone) {
+      if (!gated && ownerPhone) {
         const callBtn = document.createElement("a");
         callBtn.className = "btn-call-owner";
         callBtn.href = callHref;
@@ -785,12 +804,12 @@ function PropertyDetailsInner() {
         cbWrap.appendChild(callBtn);
       }
 
-      const ocBtns = $("ownerContactBtns");
-      ocBtns.innerHTML = "";
-      if (waNum) ocBtns.innerHTML += `<a class="oc-wa-btn" href="${waHref}" target="_blank" rel="noopener">${waSvg} WhatsApp ${roleLbl}</a>`;
-      if (ownerPhone) ocBtns.innerHTML += `<a class="oc-call-btn" href="${callHref}">📞 Call ${roleLbl}</a>`;
+      if (!gated && waNum) ocBtns.innerHTML += `<a class="oc-wa-btn" href="${waHref}" target="_blank" rel="noopener">${waSvg} WhatsApp ${roleLbl}</a>`;
+      if (!gated && ownerPhone) ocBtns.innerHTML += `<a class="oc-call-btn" href="${callHref}">📞 Call ${roleLbl}</a>`;
 
-      $("sbContactBtn").innerHTML = waNum ? `<a class="sb-wa" href="${waHref}" target="_blank" rel="noopener">${waSvg} Contact ${roleLbl}</a>` : "";
+      $("sbContactBtn").innerHTML = gated
+        ? (hasContact ? `<a class="sb-wa" href="${signupHref}">🔒 Sign up to contact</a>` : "")
+        : waNum ? `<a class="sb-wa" href="${waHref}" target="_blank" rel="noopener">${waSvg} Contact ${roleLbl}</a>` : "";
 
       contactCache = { cb: cbWrap.innerHTML, oc: ocBtns.innerHTML, sb: $("sbContactBtn").innerHTML };
       applyStatus(p);
