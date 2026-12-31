@@ -91,6 +91,16 @@ const BODY_HTML = `
 </div>
 `;
 
+/* where to go after signing in: ?next=/property-detail?id=... (same-site paths only) */
+function safeNext() {
+  try {
+    const n = new URLSearchParams(window.location.search).get("next");
+    return n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
+  } catch {
+    return "/";
+  }
+}
+
 const RESET_COOLDOWN = 60; // seconds before another reset email can be requested
 
 export default function LoginPage() {
@@ -107,7 +117,7 @@ export default function LoginPage() {
     let cooldownTimer = null;
 
     const unsub = onAuthStateChanged(auth, (user) => {
-      if (user) router.push("/");
+      if (user) router.push(safeNext());
     });
 
     function setMsg(text, type = "error") {
@@ -169,7 +179,7 @@ export default function LoginPage() {
         const cred = await createUserWithEmailAndPassword(auth, email, password);
         try { await updateProfile(cred.user, { displayName: name }); } catch {}
         setMsg("Account created! Redirecting…", "success");
-        setTimeout(() => router.push("/"), 800);
+        setTimeout(() => router.push(safeNext()), 800);
       } catch (err) {
         const friendly = {
           "auth/email-already-in-use": "An account with this email already exists. Please sign in.",
@@ -204,7 +214,7 @@ export default function LoginPage() {
         await signInWithEmailAndPassword(auth, email, password);
         setBtn('<div class="check-circle"><svg viewBox="0 0 12 12"><polyline points="2,6 5,9 10,3"/></svg></div> Success!', true);
         setMsg("Redirecting you now…", "success");
-        setTimeout(() => router.push("/"), 900);
+        setTimeout(() => router.push(safeNext()), 900);
       } catch (err) {
         const friendly = {
           "auth/invalid-email": "Please enter a valid email address.",
