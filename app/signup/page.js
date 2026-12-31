@@ -26,7 +26,7 @@ const BODY_HTML = `
     </div>
 
     <div class="card-title">Create your <span>Account</span></div>
-    <div class="card-sub">Free listings — no brokerage, no fees</div>
+    <div class="card-sub">Free forever — no brokerage, no fees</div>
 
     <div class="steps" id="stepIndicator">
       <div class="step-item">
@@ -200,11 +200,28 @@ const BODY_HTML = `
 </div>
 `;
 
+/* where to go after signing up: ?next=/property-detail?id=... (same-site paths only) */
+function safeNext() {
+  try {
+    const n = new URLSearchParams(window.location.search).get("next");
+    return n && n.startsWith("/") && !n.startsWith("//") ? n : "/";
+  } catch {
+    return "/";
+  }
+}
+
 export default function SignupPage() {
   const rootRef = useRef(null);
 
   useEffect(() => {
     const $ = (id) => document.getElementById(id);
+
+    /* keep "next" when the visitor switches to the sign-in page, and say what the button does */
+    const nextUrl = safeNext();
+    const footerLink = rootRef.current && rootRef.current.querySelector(".card-footer a");
+    if (footerLink && nextUrl !== "/") footerLink.href = "/login?next=" + encodeURIComponent(nextUrl);
+    const goBtnTxt = rootRef.current && rootRef.current.querySelector("#goDashBtn .btn-txt");
+    if (goBtnTxt && nextUrl !== "/") goBtnTxt.textContent = "Continue →";
 
     let currentStep = 1;
     let userData = {};
@@ -228,7 +245,7 @@ export default function SignupPage() {
           });
         }
         showToast("✅ Signed in with Google!");
-        setTimeout(() => { window.location.href = "/"; }, 1000);
+        setTimeout(() => { window.location.href = safeNext(); }, 1000);
       } catch (e) {
         if (e && (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request")) return;
         showToast("⚠️ Could not sign in with Google. Please try again.", true);
@@ -415,7 +432,7 @@ export default function SignupPage() {
     const onAvatarClick = () => fileInput.click();
     const onTogglePass1 = () => togglePass("passInput", togglePass1);
     const onTogglePass2 = () => togglePass("confirmPass", togglePass2);
-    const onGoDash = () => { window.location.href = "/"; };
+    const onGoDash = () => { window.location.href = safeNext(); };
 
     avatarRing.addEventListener("click", onAvatarClick);
     fileInput.addEventListener("change", onFileChange);
